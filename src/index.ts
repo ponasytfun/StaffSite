@@ -1,10 +1,10 @@
 import { handleBot, PREFIX } from "./bot";
 import * as pages from "./pages";
-import { verify, weakness } from "./passwords";
+import { hash, verify, weakness } from "./passwords";
 import { role } from "./roles";
 import { adminRole, createProblem, manageProblem, type Account } from "./rules";
 import { SESSION_HOURS, Store } from "./store";
-import { sha256 } from "./util";
+import { randomToken, sha256 } from "./util";
 
 export interface Env {
   DB: D1Database;
@@ -13,6 +13,8 @@ export interface Env {
 }
 
 const COOKIE = "__Host-staff";
+let decoyHash: Promise<string> | null = null;
+const decoy = () => (decoyHash ??= hash(randomToken()));
 const MAX_FORM = 4 * 1024;
 
 const SECURITY: Record<string, string> = {
@@ -98,7 +100,9 @@ async function route(req: Request, env: Env): Promise<Response> {
     }
     const stored = name ? await store.passwordHash(name) : null;
     const account = stored ? await store.find(name) : null;
-    const ok = stored !== null && password.length > 0 && password.length <= 128 && await verify(password, stored);
+    // An unknown name is checked against a throwaway hash, so the answer takes as long and gives no name away.
+    const checked = password.length > 0 && password.length <= 128 && await verify(password, stored ?? await decoy());
+    const ok = stored !== null && checked;
     if (!ok || !account || account.disabled) {
       await store.failed(byAddress, now);
       await store.failed(byName, now);

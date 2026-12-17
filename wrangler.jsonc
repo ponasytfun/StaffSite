@@ -11,7 +11,7 @@
       "binding": "DB",
       "database_name": "staffsite",
       // Written by `wrangler d1 create staffsite`; see README.md. Not a secret.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "57cbe4b6-f957-4823-8890-081ca994f624",
       "migrations_dir": "migrations"
     }
   ]
