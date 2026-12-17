@@ -1,12 +1,11 @@
-import { ROLES } from "./roles.generated";
+import { JOBS, ROLES } from "./roles.generated";
 
-/** One staff job, from roles/roles.yml. GM, CM and SM carry `confirm: true` until the owner settles their meaning. */
+/** One staff rank, from roles/roles.yml: one LuckPerms group of the server. */
 export interface Role {
   id: string;
   name: string;
   short: string;
   long: string;
-  confirm: boolean;
   weight: number;
   colour: string;
   tier: string | null;
@@ -19,7 +18,20 @@ export interface Role {
   donts: string[];
 }
 
+/** A staff job no LuckPerms group holds (the Staff Manager): text only, never an account role. */
+export interface Job {
+  id: string;
+  name: string;
+  short: string;
+  long: string;
+  summary: string;
+  duties: string[];
+  escalation: string;
+  note: string;
+}
+
 export const roles = (): Role[] => ROLES;
+export const jobs = (): Job[] => JOBS;
 export const role = (id: string | null | undefined): Role | undefined => ROLES.find((r) => r.id === id);
 export const groups = (): string[] => [...new Set(ROLES.map((r) => r.group))];
 /** The escalation chain, lowest first: every role that holds a staff tier. */

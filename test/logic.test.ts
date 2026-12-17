@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generate, hash, verify, weakness, ROUNDS } from "../src/passwords";
 import { botChangeProblem, botProblem, createProblem, diaryProblem, label, manageProblem, validName, type Account } from "../src/rules";
-import { chain, role, roles } from "../src/roles";
+import { chain, jobs, role, roles } from "../src/roles";
 import { esc, sameSecret } from "../src/util";
 import * as pages from "../src/pages";
 
@@ -81,10 +81,14 @@ describe("rules", () => {
 });
 
 describe("roles", () => {
-  it("carries the handbook with GM, CM and SM marked for the owner", () => {
+  it("carries the handbook with the owner's meanings of GM, CM and SM", () => {
     expect(roles().length).toBeGreaterThanOrEqual(10);
-    for (const id of ["overseer", "manager", "seniormoderator"]) expect(role(id)?.confirm).toBe(true);
-    expect(role("founder")?.confirm).toBe(false);
+    expect(role("overseer")?.long).toBe("General Manager");
+    expect(role("manager")?.long).toBe("Community Manager");
+    expect(role("seniormoderator")?.short).not.toBe("SM");
+    expect(jobs().map((j) => [j.short, j.long])).toEqual([["SM", "Staff Manager"]]);
+    expect(role("staffmanager")).toBeUndefined();
+    expect(JSON.stringify(roles())).not.toMatch(/to be confirmed/i);
     expect(chain()[0]!.id).toBe("helper");
   });
   it("leaves out the plugin's own website command", () => {
@@ -112,7 +116,8 @@ describe("pages", () => {
       expect(html).not.toContain("<bad>");
       expect(html).not.toContain("<2>");
     }
-    expect(pages.rolePage(v, role("overseer")!)).toContain("to be confirmed by the owner");
+    expect(pages.rolePage(v, role("overseer")!)).not.toContain("to be confirmed");
+    expect(pages.rolesPage(v)).toContain("Staff Manager");
   });
   it("shows a one-time password only when asked", () => {
     const v: pages.Viewer = { account: acct({ kind: "admin", adminTitle: "founder" }), role: role("founder"), csrf: "t" };

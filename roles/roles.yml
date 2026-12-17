@@ -5,9 +5,9 @@
 # Staff Desk powers and ban lengths are NOT written here: the website reads them from the live Staff Desk settings
 # (config.yml, section staff), so the guide always says what the plugin really allows.
 #
-# OWNER TO CONFIRM: GM, CM and SM are not defined in any file of the server. SM is read as Senior Moderator (the
-# seniormoderator group). CM is read as Community Manager (the manager group) and GM as General Manager (the overseer
-# group, the only rank between manager and founder). Entries marked "confirm: true" carry that wording.
+# The owner confirmed the abbreviations on 2026-12-17: GM = General Manager (the overseer group), CM = Community Manager
+# (the manager group), SM = Staff Manager. No LuckPerms group of the hosted server is the Staff Manager, so that job is
+# described under "jobs" below, without a badge, a seal or a group of its own. Senior Moderator is a different rank.
 roles:
   founder:
     name: Founder
@@ -19,7 +19,7 @@ roles:
     summary: Owns Myrren SMP. Sets its direction, its rules and its staff team, and has the final word on everything.
     duties:
       - Decide the server's direction, rules and the shape of the staff team.
-      - Appoint and remove staff at every level, together with the General and Community Managers.
+      - Appoint and remove staff at every level, together with the General Manager and the Staff Manager.
       - Hold the keys of the hosted server, its panel, its database and its backups; nobody else needs them.
       - Make the final call on appeals that came through every other level.
       - Approve changes to the plugin, the resource pack and anything that touches player data.
@@ -40,16 +40,15 @@ roles:
     name: Overseer
     short: GM
     long: General Manager
-    confirm: true
     weight: 95
     colour: "#2ECC71"
     tier: admin
     group: Leadership
     summary: Runs the staff team from day to day so the founders do not have to. Watches the quality of every decision.
     duties:
-      - Lead the managers and administrators, and keep every level of staff working to this guide.
+      - Lead the Community Manager, the Staff Manager and the administrators, and keep every level of staff working to this guide.
       - Review the staff log every week for unclear reasons, harsh lengths and requests left waiting.
-      - Decide staff promotions, demotions and removals with the founders.
+      - Decide staff promotions, demotions and removals with the founders, on the Staff Manager's advice.
       - Take the appeals the administrators and the Community Manager could not settle.
       - Keep the founders told about anything that could hurt the server's name or its players' data.
     powers:
@@ -68,26 +67,25 @@ roles:
     name: Manager
     short: CM
     long: Community Manager
-    confirm: true
     weight: 90
     colour: "#E74C3C"
     tier: admin
     group: Leadership
-    summary: Looks after the player community and the staff team's people side - hiring, training and the Discord.
+    summary: Looks after the player community - the Discord, announcements, events and what players think of the server.
     duties:
-      - Run staff applications, interviews and the first weeks of every new helper.
       - Keep the Discord, announcements and events organised and friendly.
       - Collect player feedback and bring it to the General Manager and the founders.
-      - Settle disputes between players, and between staff members, before they grow.
-      - Make sure every staff member's diary and website account match their rank.
+      - Settle disputes between players before they grow.
+      - Plan community events and seasons with the founders, and find staff to host them.
+      - Tell players clearly about rule changes, updates and downtime.
     powers:
       - Every Staff Desk action without asking, including permanent bans and character resets.
       - Every MyrrenSetup staff permission (staff modes including creative, freeze, all ban lengths, pardon, event hosting, hub building).
       - LibertyBans commands and the ban list.
     escalation: Goes to the General Manager, then the founders.
     dos:
-      - Answer staff questions the same day; a helper who waits learns to guess.
-      - Keep a short note in the staff member's diary after every talk about their work.
+      - Answer player questions on the Discord the same day.
+      - Bring complaints about a staff member to the Staff Manager instead of settling them yourself.
     donts:
       - Do not promise a rank, an unban or a refund before the right person agreed.
       - Do not discuss a punishment with anyone but the player it is about and staff.
@@ -169,9 +167,7 @@ roles:
 
   seniormoderator:
     name: Senior Moderator
-    short: SM
-    long: Senior Moderator
-    confirm: true
+    short: Sr Mod
     weight: 70
     colour: "#3498DB"
     tier: senior
@@ -306,3 +302,19 @@ roles:
       - Take a picture of an area before you change it.
     donts:
       - Do not give items from creative mode to anyone.
+
+# Jobs that no LuckPerms group holds. They are shown on the roles page as text only: no badge, no seal, no account role.
+jobs:
+  staffmanager:
+    name: Staff Manager
+    short: SM
+    long: Staff Manager
+    summary: Manages the staff team itself - hiring, training, reviews and staff discipline. Not the same rank as Senior Moderator.
+    duties:
+      - Run staff applications and interviews, and bring the candidates to the General Manager and the founders.
+      - Train new staff in their first weeks, and make sure everyone knows this guide.
+      - Review every staff member's work regularly, using the staff log and their diary.
+      - Handle complaints about staff and staff discipline - warnings, demotions and removals - with the General Manager.
+      - Make sure every staff member's diary, website account and LuckPerms rank match their job.
+    escalation: Goes to the General Manager, then the founders.
+    note: No LuckPerms group on the server is the Staff Manager yet; the founders give this job to someone of their choice.

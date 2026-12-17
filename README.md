@@ -4,7 +4,7 @@ The staff handbook and staff accounts of the Myrren SMP Minecraft server: what e
 
 ## What it does
 
-- **Handbook.** One page for each staff role, with its duties, tools, escalation and do's and don'ts. There is also a chain-of-escalation ladder. The text comes from `roles/roles.yml`. GM, CM and SM are read as General Manager, Community Manager and Senior Moderator; until the owner confirms that, those pages show a "to be confirmed" mark (`confirm: true` in the file).
+- **Handbook.** One page for each staff role, with its duties, tools, escalation and do's and don'ts. There is also a chain-of-escalation ladder. The text comes from `roles/roles.yml`. GM is the General Manager, CM the Community Manager and SM the Staff Manager. No LuckPerms group holds the Staff Manager job, so it is listed under `jobs` in the file and shown on the roles page as text only: it has no badge and cannot be given to an account.
 - **Accounts.** Every account is a Minecraft name and a role.
   - **Staff accounts** come from the staff bot (see the API below) or from an admin on the Accounts page.
   - **Admin accounts** (Founder, Owner or Administrator) come from `npm run create-admin`. Admins can create, disable and enable staff accounts and give them new passwords. Only a founder can change a founder's account.

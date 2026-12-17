@@ -1,5 +1,5 @@
 import { icon } from "./icons";
-import { chain, fullName, groups, roles, type Role } from "./roles";
+import { chain, fullName, groups, jobs, roles, type Role } from "./roles";
 import { CSS_VERSION } from "./roles.generated";
 import { label, manageProblem, TITLES, type Account } from "./rules";
 import { MIN_LENGTH } from "./passwords";
@@ -144,8 +144,18 @@ export function rolesPage(v: Viewer): string {
       const mine = v.role?.id === r.id;
       b += `<a class="card role-card${mine ? " mine" : ""}" href="/roles/${esc(r.id)}"><div class="top">${seal(r.id, "")}`
         + `<div><h3>${esc(r.name)}</h3>${badge(r.id)}</div></div><p>${esc(r.summary)}</p><div class="foot">`
-        + (r.long ? chip(r.confirm ? "rose" : "sand", `${r.short} · ${r.long}${r.confirm ? " (to be confirmed)" : ""}`) : "")
+        + (r.long ? chip("sand", `${r.short} · ${r.long}`) : "")
         + (mine ? chip("sage", "You") : "") + `</div></a>`;
+    }
+    b += `</div>`;
+  }
+  if (jobs().length > 0) {
+    b += `<div class="group-title"><h2>Jobs without a rank of their own</h2></div><div class="grid g2">`;
+    for (const j of jobs()) {
+      b += `<section class="card"><div class="card-head"><h2>${icon("compass")}${esc(j.name)}</h2>`
+        + (j.long ? chip("sand", `${j.short} = ${j.long}`) : "") + `</div><p>${esc(j.summary)}</p>${list(j.duties)}`
+        + (j.escalation ? `<p class="small mt14 m0">${esc(j.escalation)}</p>` : "")
+        + (j.note ? `<p class="muted small mt14 m0">${esc(j.note)}</p>` : "") + `</section>`;
     }
     b += `</div>`;
   }
@@ -158,7 +168,6 @@ export function rolePage(v: Viewer, r: Role): string {
     + `<div class="card hero">${seal(r.id, "big")}<div class="grow"><div class="eyebrow">${esc(r.group)}</div>`
     + `<h1>${esc(r.name)}</h1><div class="meta">${badge(r.id)}`
     + (r.long ? chip("sand", `${r.short} = ${r.long}`) : "")
-    + (r.confirm ? chip("rose", `Meaning of ${r.short} to be confirmed by the owner`) : "")
     + (mine ? chip("sage", "Your role") : "") + `</div><p>${esc(r.summary)}</p></div></div>`;
   b += `<div class="grid g2 mt18"><section class="card"><div class="card-head"><h2>${icon("compass")}The job</h2></div>${list(r.duties)}</section>`
     + `<section class="card"><div class="card-head"><h2>${icon("shield")}Tools and permissions</h2></div>${list(r.powers, "sand")}</section></div>`;

@@ -46,7 +46,7 @@ export async function handleBot(req: Request, path: string, store: Store, token:
 
   if (parts.length === 1 && parts[0] === "roles") {
     if (method !== "GET") return error(405, "Use GET.");
-    return json(200, { roles: roles().map((r) => ({ id: r.id, name: r.name, short: r.short, long: r.long, to_be_confirmed: r.confirm })) });
+    return json(200, { roles: roles().map((r) => ({ id: r.id, name: r.name, short: r.short, long: r.long })) });
   }
   if (parts.length === 1 && parts[0] === "accounts") {
     if (method !== "POST") return error(405, "Use POST.");
