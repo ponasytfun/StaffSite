@@ -1,0 +1,308 @@
+# The staff roles of the staff website (1.0.0-beta.19). One entry per LuckPerms group of the hosted server that is a
+# staff job; the id is the group name, the badge and seal pictures are the ones the resource pack draws for it
+# (tools/assets_badges.py). Shipped inside the plugin, not copied to the data folder.
+#
+# Staff Desk powers and ban lengths are NOT written here: the website reads them from the live Staff Desk settings
+# (config.yml, section staff), so the guide always says what the plugin really allows.
+#
+# OWNER TO CONFIRM: GM, CM and SM are not defined in any file of the server. SM is read as Senior Moderator (the
+# seniormoderator group). CM is read as Community Manager (the manager group) and GM as General Manager (the overseer
+# group, the only rank between manager and founder). Entries marked "confirm: true" carry that wording.
+roles:
+  founder:
+    name: Founder
+    short: ""
+    weight: 100
+    colour: "#FFD700"
+    tier: admin
+    group: Leadership
+    summary: Owns Myrren SMP. Sets its direction, its rules and its staff team, and has the final word on everything.
+    duties:
+      - Decide the server's direction, rules and the shape of the staff team.
+      - Appoint and remove staff at every level, together with the General and Community Managers.
+      - Hold the keys of the hosted server, its panel, its database and its backups; nobody else needs them.
+      - Make the final call on appeals that came through every other level.
+      - Approve changes to the plugin, the resource pack and anything that touches player data.
+    powers:
+      - Every Staff Desk action without asking, including permanent bans and character resets.
+      - Every MyrrenSetup staff permission (staff modes including creative, freeze, all ban lengths, pardon, event hosting, hub building).
+      - LibertyBans commands and the ban list.
+      - Creates their own website admin account in game with /webadmin create founder.
+    escalation: The last step. Founders settle what the General Manager could not.
+    dos:
+      - Write down every decision that changes a rule, so staff can point to it.
+      - Back up staff who followed the guide, in public; correct them in private.
+    donts:
+      - Do not take over a moderator's case without telling them why.
+      - Do not share the panel, SFTP keys or tokens with anyone; give people the rank they need instead.
+
+  overseer:
+    name: Overseer
+    short: GM
+    long: General Manager
+    confirm: true
+    weight: 95
+    colour: "#2ECC71"
+    tier: admin
+    group: Leadership
+    summary: Runs the staff team from day to day so the founders do not have to. Watches the quality of every decision.
+    duties:
+      - Lead the managers and administrators, and keep every level of staff working to this guide.
+      - Review the staff log every week for unclear reasons, harsh lengths and requests left waiting.
+      - Decide staff promotions, demotions and removals with the founders.
+      - Take the appeals the administrators and the Community Manager could not settle.
+      - Keep the founders told about anything that could hurt the server's name or its players' data.
+    powers:
+      - Every Staff Desk action without asking, including permanent bans and character resets.
+      - Every MyrrenSetup staff permission (staff modes including creative, freeze, all ban lengths, pardon, event hosting, hub building).
+      - LibertyBans commands and the ban list.
+    escalation: Goes to the founders.
+    dos:
+      - Read a staff member's whole history before judging one action.
+      - Turn repeated mistakes into a line in this guide.
+    donts:
+      - Do not overrule a decision in public; talk to the staff member first.
+      - Do not decide a request about a friend; hand it to another administrator.
+
+  manager:
+    name: Manager
+    short: CM
+    long: Community Manager
+    confirm: true
+    weight: 90
+    colour: "#E74C3C"
+    tier: admin
+    group: Leadership
+    summary: Looks after the player community and the staff team's people side - hiring, training and the Discord.
+    duties:
+      - Run staff applications, interviews and the first weeks of every new helper.
+      - Keep the Discord, announcements and events organised and friendly.
+      - Collect player feedback and bring it to the General Manager and the founders.
+      - Settle disputes between players, and between staff members, before they grow.
+      - Make sure every staff member's diary and website account match their rank.
+    powers:
+      - Every Staff Desk action without asking, including permanent bans and character resets.
+      - Every MyrrenSetup staff permission (staff modes including creative, freeze, all ban lengths, pardon, event hosting, hub building).
+      - LibertyBans commands and the ban list.
+    escalation: Goes to the General Manager, then the founders.
+    dos:
+      - Answer staff questions the same day; a helper who waits learns to guess.
+      - Keep a short note in the staff member's diary after every talk about their work.
+    donts:
+      - Do not promise a rank, an unban or a refund before the right person agreed.
+      - Do not discuss a punishment with anyone but the player it is about and staff.
+
+  sradmin:
+    name: Senior Administrator
+    short: Sr Admin
+    weight: 85
+    colour: "#E74C3C"
+    tier: admin
+    group: Administration
+    summary: The most experienced administrator. Takes the hardest cases and keeps the other administrators consistent.
+    duties:
+      - Decide the Staff Desk requests nobody below may decide, and the ones other administrators passed on.
+      - Handle permanent bans, long mutes and character resets, and check each one twice.
+      - Lead investigations of cheating, duplication and exploits, together with Prism and the anti-cheat alerts.
+      - Teach the administrators and senior moderators; review their longest punishments.
+      - Report bugs and exploits to the developers with steps to repeat them.
+    powers:
+      - Every Staff Desk action without asking, including permanent bans and character resets.
+      - Every MyrrenSetup staff permission (staff modes including creative, freeze, all ban lengths, pardon, event hosting, hub building).
+      - LibertyBans commands and the ban list.
+    escalation: Goes to the Community Manager or the General Manager.
+    dos:
+      - Write the evidence into the reason of every permanent ban (clip, Prism lookup, alert).
+      - Approve or deny requests within a day; deny with a reason the requester can learn from.
+    donts:
+      - Do not reset a character to punish; resets are for broken or exploited characters.
+      - Do not use creative mode on the survival worlds.
+
+  admin:
+    name: Administrator
+    short: Admin
+    weight: 80
+    colour: "#E74C3C"
+    tier: admin
+    group: Administration
+    summary: Keeps the server fair and running. Decides every kind of Staff Desk request and handles the serious cases.
+    duties:
+      - Work through the Staff Desk queue: approve or deny what the moderators and senior moderators asked for.
+      - Handle permanent bans, long mutes, character resets and item restores that need care.
+      - Watch the anti-cheat alerts and confirm a cheat before anyone acts on it.
+      - Host or support events, and keep the hub and lobby in order.
+      - Guide senior moderators and moderators; correct them in private.
+    powers:
+      - Every Staff Desk action without asking, including permanent bans and character resets.
+      - Every MyrrenSetup staff permission (staff modes including creative, freeze, all ban lengths, pardon, event hosting, hub building).
+      - LibertyBans commands and the ban list.
+    escalation: Goes to a Senior Administrator, then the Community Manager.
+    dos:
+      - Check /desk inspect and the player's notes before every decision.
+      - Leave a note when you close a case, so the next person sees it.
+    donts:
+      - Do not approve your own idea through someone else's request; act yourself and own it.
+      - Do not hand out items or ranks as a favour.
+
+  developer:
+    name: Developer
+    short: Dev
+    weight: 75
+    colour: "#9B59B6"
+    group: Specialists
+    summary: Builds and fixes the server's plugins, resource pack and tools. Not a moderator unless given a tier as well.
+    duties:
+      - Fix bugs and exploits that staff report, and tell staff when a fix is live.
+      - Test changes on the test server before they reach players.
+      - Keep the Staff Desk, this website and the bot hook working.
+      - Explain to staff how a feature really works when a case depends on it.
+    powers:
+      - No Staff Desk tier by default; the founders give one when a developer also moderates.
+      - Creates their own website admin account in game with /webadmin create other, when the founders gave them that permission.
+    escalation: Bugs go to the founders; player cases go to an administrator.
+    dos:
+      - Write down what you changed and when; staff read it before they punish a "bug abuser".
+      - Ask an administrator before touching live data.
+    donts:
+      - Do not moderate players without a Staff Desk tier.
+      - Do not test on the live server what can be tested locally.
+
+  seniormoderator:
+    name: Senior Moderator
+    short: SM
+    long: Senior Moderator
+    confirm: true
+    weight: 70
+    colour: "#3498DB"
+    tier: senior
+    group: Moderation
+    summary: An experienced moderator who takes the longer punishments, unbans, and keeps an eye on the whole staff log.
+    duties:
+      - Decide the moderators' and helpers' requests up to your own limits, including unbans.
+      - Give longer bans and mutes where the evidence is clear.
+      - Read the whole staff log for mistakes and patterns, and raise them with the administrators.
+      - Host events and help new moderators with their first cases.
+      - Take appeals of short punishments and answer them with a reason.
+    powers:
+      - "MyrrenSetup: freeze, spectator staff mode, temporary and extended bans, pardon, event hosting."
+      - LibertyBans commands and the ban list.
+      - Anti-cheat alerts.
+    escalation: Goes to an Administrator.
+    dos:
+      - Deny a request with a reason the requester can learn from.
+      - Shorten a ban by denying it and filing the shorter one; never leave it open.
+    donts:
+      - Do not unban someone you banned without an administrator's look.
+      - Do not decide requests about staff of your own tier.
+
+  moderator:
+    name: Moderator
+    short: Mod
+    weight: 65
+    colour: "#3498DB"
+    tier: moderator
+    group: Moderation
+    summary: Keeps chat and the worlds in order day to day. Kicks, mutes and bans for short times, and decides helpers' requests.
+    duties:
+      - Answer player reports in game and on Discord, and act on what you can see or prove.
+      - Kick, mute and ban within your limits; file a request for anything longer.
+      - Decide the helpers' requests that your tier may decide.
+      - Restore missing soulbound items when a player lost them to a bug.
+      - Freeze suspected cheaters and call a screensharer or a senior moderator.
+    powers:
+      - "MyrrenSetup: freeze, spectator staff mode, temporary bans."
+      - Anti-cheat alerts.
+    escalation: Goes to a Senior Moderator.
+    dos:
+      - Tell the player what rule they broke, in one sentence.
+      - Use /desk note for anything you are watching but not acting on yet.
+    donts:
+      - Do not argue in public chat; mute, explain in private, move on.
+      - Do not punish for something you only heard about; ask for a clip.
+
+  helper:
+    name: Helper
+    short: ""
+    weight: 60
+    colour: "#1ABC9C"
+    tier: helper
+    group: Support
+    summary: The first staff member most players meet. Answers questions, warns, takes notes, and asks moderators to act.
+    duties:
+      - Answer questions about the server, the classes and the rules, in chat and on Discord.
+      - Warn players who break a rule for the first time, and note what you saw.
+      - File a request when a player needs a kick, a mute or a ban; a moderator decides it.
+      - Keep staff chat told about anything odd you see.
+      - Learn the rules and this guide well enough to explain them to anyone.
+    powers:
+      - "MyrrenSetup: freeze and the survival staff mode."
+      - Anti-cheat alerts.
+    escalation: Goes to a Moderator.
+    dos:
+      - Write reasons a stranger can understand later: what, where, when, any evidence.
+      - Check /desk inspect before warning someone twice.
+    donts:
+      - Do not promise a player that someone will be banned.
+      - Do not give out items, ranks or coordinates.
+
+  staff:
+    name: Staff
+    short: ""
+    weight: 55
+    colour: "#A68AE0"
+    group: Support
+    summary: The base staff rank - new or trial staff who watch, learn and report before they receive a tier.
+    duties:
+      - Watch how helpers and moderators work, and learn the rules and this guide.
+      - Report problems to staff chat or a helper instead of acting on them.
+      - Be the example: no rule-breaking, no arguing in public chat.
+    powers:
+      - No Staff Desk tier by default.
+      - "MyrrenSetup: the survival staff mode."
+    escalation: Goes to a Helper or a Moderator.
+    dos:
+      - Ask when unsure; every helper started here.
+    donts:
+      - Do not act on players; tell someone with a tier.
+
+  screensharer:
+    name: Screensharer
+    short: SS
+    weight: 50
+    colour: "#F1C40F"
+    group: Specialists
+    summary: Checks suspected cheaters' clients over a screenshare, then hands the result to the moderators.
+    duties:
+      - Screenshare players that a moderator froze for suspected cheating.
+      - Record what you checked and what you found, and give it to the moderator who asked.
+      - Keep up with the cheat clients and how they hide.
+    powers:
+      - No Staff Desk tier by default; a screensharer reports, a moderator punishes.
+      - "MyrrenSetup: the survival staff mode."
+    escalation: Results go to the moderator who froze the player, or to a Senior Moderator.
+    dos:
+      - Tell the player exactly what you are going to look at before you start.
+      - Write the result in a note on the player (ask a helper or moderator if you hold no tier).
+    donts:
+      - Do not ask for passwords, payment details or remote control of the player's computer.
+      - Do not keep files from a player's computer.
+
+  builders:
+    name: Builder
+    short: ""
+    weight: 45
+    colour: "#E67E22"
+    group: Specialists
+    summary: Builds the hub, the lobbies and event arenas. Builds; does not moderate.
+    duties:
+      - Build and repair the hub, lobbies and event areas the founders ask for.
+      - Keep your work inside the worlds you may build in.
+      - Tell an administrator before changing anything players already use.
+    powers:
+      - No Staff Desk tier.
+      - "MyrrenSetup: the survival staff mode, and creative mode and building in the hub world."
+    escalation: Goes to an Administrator.
+    dos:
+      - Take a picture of an area before you change it.
+    donts:
+      - Do not give items from creative mode to anyone.

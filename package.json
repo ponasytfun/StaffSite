@@ -1,0 +1,25 @@
+{
+  "name": "staffsite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Myrren SMP staff handbook and staff accounts, on Cloudflare Workers with D1.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "roles": "node scripts/build-roles.mjs",
+    "check": "npm run roles && tsc --noEmit",
+    "test": "npm run roles && vitest run",
+    "dev": "npm run roles && wrangler dev",
+    "db:local": "wrangler d1 migrations apply staffsite --local",
+    "db:remote": "wrangler d1 migrations apply staffsite --remote",
+    "create-admin": "node scripts/create-admin.mjs",
+    "deploy": "npm run roles && tsc --noEmit && wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "wrangler": "^4.50.0",
+    "yaml": "^2.8.1"
+  }
+}

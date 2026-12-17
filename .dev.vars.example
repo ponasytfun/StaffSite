@@ -1,0 +1,2 @@
+# Copy to .dev.vars for `npm run dev`. At least 32 characters; on Cloudflare use `wrangler secret put BOT_TOKEN`.
+BOT_TOKEN=replace-with-a-long-random-string-for-local-tests

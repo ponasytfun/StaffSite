@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "staffsite",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-01",
+  "observability": { "enabled": true },
+  // Pictures and the stylesheet are served by Cloudflare straight from public/; every other path runs the Worker.
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "staffsite",
+      // Written by `wrangler d1 create staffsite`; see README.md. Not a secret.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // The bot token is a secret: `wrangler secret put BOT_TOKEN`. Locally it goes in .dev.vars (git-ignored).
+}

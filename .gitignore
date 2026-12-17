@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+src/roles.generated.ts
+# Supplied with the hosted server's update; licence not known, so they are deployed but not published here.
+public/static/seals/
+public/static/brand/
+!.dev.vars.example
