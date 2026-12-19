@@ -10,6 +10,9 @@ export interface Account {
   kind: Kind;
   adminTitle: AdminTitle | null;
   diaryUrl: string | null;
+  discordId: string | null;
+  discordName: string | null;
+  diaryChannelId: string | null;
   passwordSetAt: number;
   disabled: boolean;
   createdAt: number;
@@ -25,6 +28,14 @@ export function validName(name: string | null | undefined): name is string {
   return typeof name === "string" && /^[A-Za-z0-9_]{3,16}$/.test(name);
 }
 
+export const MAX_NAME = 32;
+
+/** The name an account signs in with: a preferred nickname, or the Minecraft name of older and bot-made accounts. */
+export function validNickname(name: string | null | undefined): name is string {
+  return typeof name === "string" && name.length >= 2 && name.length <= MAX_NAME
+    && /^[\p{L}\p{N}_.-]+( [\p{L}\p{N}_.-]+)*$/u.test(name) && !/^\.+$/.test(name);
+}
+
 export function label(a: Account): string {
   if (a.kind === "admin") return TITLES[a.adminTitle ?? "other"];
   return role(a.role)?.name ?? a.role;
@@ -32,6 +43,8 @@ export function label(a: Account): string {
 
 export const roleOf = (a: Account): Role | undefined => role(a.role);
 export const managesAccounts = (a: Account): boolean => a.kind === "admin" && !a.disabled;
+/** Only founders set the Discord servers and delete accounts. */
+export const isFounder = (a: Account): boolean => managesAccounts(a) && a.adminTitle === "founder";
 
 /** Only https links (or http on this machine for tests) may be a diary link. */
 export function diaryProblem(url: string | null | undefined): string | null {
@@ -80,10 +93,18 @@ export function manageProblem(actor: Account, target: Account | null): string | 
   return null;
 }
 
+/** Why `actor` may not delete `target`, or null. Deleting cannot be undone: founders only, staff accounts only. */
+export function deleteProblem(actor: Account, target: Account | null): string | null {
+  if (!isFounder(actor)) return "Only a founder can delete accounts.";
+  if (!target) return "There is no website account with that name.";
+  if (target.kind !== "staff") return "Only staff accounts can be deleted here; disable an admin account instead.";
+  return null;
+}
+
 /** Why `actor` may not create this staff account from the Accounts page, or null. */
 export function createProblem(actor: Account, name: string, roleId: string, existing: Account | null): string | null {
   if (!managesAccounts(actor)) return "Only admin accounts manage accounts.";
-  if (!validName(name)) return "That is not a Minecraft name (3 to 16 letters, digits or _).";
+  if (!validNickname(name)) return "The nickname needs 2 to 32 letters or digits; single spaces and . _ - are fine too.";
   if (!role(roleId) || roleId === "founder") return "Pick a role from the list; Founder is for admin accounts only.";
   if (existing) return "That name already has an account.";
   return null;

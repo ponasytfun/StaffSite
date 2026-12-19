@@ -46,6 +46,6 @@ export function weakness(password: string, again: string, name: string): string 
   if (password !== again) return "The two new passwords are not the same.";
   if (password.length < MIN_LENGTH) return `The new password needs at least ${MIN_LENGTH} characters.`;
   if (password.length > 128) return "The new password may have at most 128 characters.";
-  if (password.toLowerCase().includes(name.toLowerCase())) return "The new password may not contain your Minecraft name.";
+  if (name.length >= 3 && password.toLowerCase().includes(name.toLowerCase())) return "The new password may not contain your name.";
   return null;
 }

@@ -1,7 +1,8 @@
 import { icon } from "./icons";
 import { chain, fullName, groups, jobs, roles, type Role } from "./roles";
 import { CSS_VERSION } from "./roles.generated";
-import { label, manageProblem, TITLES, type Account } from "./rules";
+import type { Guild, Servers } from "./discord";
+import { deleteProblem, isFounder, label, manageProblem, MAX_NAME, TITLES, type Account } from "./rules";
 import { MIN_LENGTH } from "./passwords";
 import { ago, date, esc } from "./util";
 
@@ -53,6 +54,7 @@ function nav(v: Viewer, active: string): string {
   if (v.role) b += navLink(`/roles/${v.role.id}`, "compass", "My role", active);
   if (v.account.kind === "admin") {
     b += `<div class="sep"></div><div class="label eyebrow">Oversight</div>` + navLink("/accounts", "users", "Accounts", active);
+    if (isFounder(v.account)) b += navLink("/settings", "shield", "Settings", active);
   }
   b += `<div class="sep"></div>` + navLink("/account", "key", "My account", active);
   if (v.account.diaryUrl) {
@@ -113,10 +115,10 @@ export function login(error: string | null, name: string): string {
     + `<h1>The staff handbook, and your place in it.</h1>`
     + `<p>What every role on the team does, who you go to, and how to do the job well, in one place.</p></div>`
     + `<div class="foot">Myrren SMP staff only. Accounts are given by the staff bot or by an admin.</div></section>`
-    + `<section class="form"><div class="box"><h2>Sign in</h2><p>Use your Minecraft name and the password you were given.</p>`
+    + `<section class="form"><div class="box"><h2>Sign in</h2><p>Use the name and the password you were given.</p>`
     + (error ? `<div class="notice rose" role="alert">${icon("warn")}<div>${esc(error)}</div></div>` : "")
     + `<form method="post" action="/login" autocomplete="on">`
-    + `<div class="field"><label for="name">Minecraft name</label><input class="input" id="name" name="name" maxlength="16" `
+    + `<div class="field"><label for="name">Name</label><input class="input" id="name" name="name" maxlength="${MAX_NAME}" `
     + `autocomplete="username" autocapitalize="off" spellcheck="false" required value="${esc(name)}"></div>`
     + `<div class="field"><label for="password">Password</label><input class="input" id="password" name="password" `
     + `type="password" maxlength="128" autocomplete="current-password" required></div>`
@@ -191,7 +193,7 @@ export function dashboard(v: Viewer, now: number): string {
     + (a.diaryUrl ? `<a class="btn primary" href="${esc(a.diaryUrl)}" target="_blank" rel="noopener noreferrer">${icon("book")}Open my diary</a>` : "")
     + `</div></div>`;
   if (!a.diaryUrl) {
-    b += `<div class="notice sand mt18">${icon("book")}<div>Your diary is not linked yet. The staff bot links it when it makes your diary.</div></div>`;
+    b += `<div class="notice sand mt18">${icon("book")}<div>Your diary is not linked yet. Ask an admin.</div></div>`;
   }
   if (r) {
     b += `<div class="grid g3 mt18"><section class="card span2"><div class="card-head"><h2>${icon("compass")}Your job</h2>`
@@ -214,11 +216,11 @@ export function accountPage(v: Viewer, n: Notice | null, now: number): string {
   const b = `<div class="page-head"><div><div class="eyebrow">Settings</div><h1>My account</h1><p>Your sign-in and what the `
     + `website knows about you.</p></div></div>${notice(n)}`
     + `<div class="grid g2"><section class="card"><div class="card-head"><h2>${icon("users")}Account</h2></div><table class="table"><tbody>`
-    + row("Minecraft name", esc(a.name)) + row("Shown as", esc(label(a)))
+    + row("Name", esc(a.name)) + (a.discordId ? row("Discord", esc(a.discordName ? `@${a.discordName}` : a.discordId)) : "") + row("Shown as", esc(label(a)))
     + row("Kind", a.kind === "admin" ? "Admin account" : "Staff account (made by the staff bot or an admin)")
     + row("Role", v.role ? `<a href="/roles/${esc(v.role.id)}">${esc(fullName(v.role))}</a>` : esc(a.role))
     + row("Diary", a.diaryUrl ? `<a href="${esc(a.diaryUrl)}" target="_blank" rel="noopener noreferrer">Open diary</a>`
-      : `<span class="muted">Not linked yet; the staff bot links it.</span>`)
+      : `<span class="muted">Not linked yet; ask an admin.</span>`)
     + row("Password set", when(a.passwordSetAt, now)) + row("Account made", esc(date(a.createdAt)))
     + `</tbody></table></section><section class="card"><div class="card-head"><h2>${icon("key")}Change password</h2></div>`
     + `<form method="post" action="/account/password">${csrfField(v)}`
@@ -234,38 +236,82 @@ export function accountPage(v: Viewer, n: Notice | null, now: number): string {
   return page("My account", v, "/account", b);
 }
 
-export function accountsPage(v: Viewer, all: Account[], n: Notice | null, now: number): string {
+/** What an admin typed into the form, shown again when the site refuses it. */
+export interface Draft { name: string; role: string; discordId: string; channelId: string }
+
+const field = (id: string, name: string, text: string, value: string, hint: string, attrs: string) =>
+  `<div class="field"><label for="${id}">${esc(text)}</label><input class="input" id="${id}" name="${name}" value="${esc(value)}" `
+  + `autocomplete="off" autocapitalize="off" spellcheck="false" required ${attrs}><span class="muted small">${esc(hint)}</span></div>`;
+const ID_ATTRS = `inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" title="17 to 20 digits"`;
+
+export function accountsPage(v: Viewer, all: Account[], servers: Servers, n: Notice | null, now: number, draft?: Draft): string {
   let b = `<div class="page-head"><div><div class="eyebrow">Oversight</div><h1>Accounts</h1><p>Every website account. Staff `
-    + `accounts come from the staff bot or from the form below. Disabling or resetting a password signs the member out at once.</p></div></div>`
+    + `accounts come from the form below or from the staff bot. Disabling or resetting a password signs the member out at once.</p></div></div>`
     + notice(n)
     + `<section class="card"><div class="scroll"><table class="table"><thead><tr><th>Member</th><th>Shown as</th><th>Kind</th>`
     + `<th>Last sign-in</th><th>Status</th><th></th></tr></thead><tbody>`;
   for (const a of all) {
     const rid = a.role || "staff";
-    b += `<tr><td><div class="hrow">${seal(rid, "sm")}<div><strong>${esc(a.name)}</strong><div>${badge(rid)}</div></div></div></td>`
+    b += `<tr><td><div class="hrow">${seal(rid, "sm")}<div><strong>${esc(a.name)}</strong><div>${badge(rid)}</div>`
+      + (a.discordId ? `<div class="muted small">${esc(a.discordName ? `@${a.discordName}` : a.discordId)}</div>` : "") + `</div></div></td>`
       + `<td>${esc(label(a))}</td><td>${a.kind === "admin" ? chip("sand", "Admin") : chip("", "Staff")}</td>`
       + `<td class="num">${a.lastLoginAt === 0 ? "never" : when(a.lastLoginAt, now)}</td>`
       + `<td>${a.disabled ? chip("rose", "Disabled") : chip("sage", "Active")}</td><td class="right">`;
     if (manageProblem(v.account, a) === null) {
       const action = (path: string, text: string, cls: string) => `<form class="inline" method="post" action="/accounts/${path}">`
         + `${csrfField(v)}<input type="hidden" name="name" value="${esc(a.name)}"><button class="btn small${cls}" type="submit">${text}</button></form> `;
-      b += action(a.disabled ? "enable" : "disable", a.disabled ? "Enable" : "Disable", a.disabled ? "" : " danger")
+      b += `<div class="row-actions">` + action(a.disabled ? "enable" : "disable", a.disabled ? "Enable" : "Disable", a.disabled ? "" : " danger")
         + action("reset", "New password", " ghost");
+      if (deleteProblem(v.account, a) === null) b += action("confirm-delete", "Delete", " danger");
+      b += `</div>`;
     }
     b += `</td></tr>`;
   }
   if (all.length === 0) b += `<tr><td colspan="6" class="muted">No accounts yet.</td></tr>`;
   b += `</tbody></table></div></section>`;
   const options = roles().filter((r) => r.id !== "founder")
-    .map((r) => `<option value="${esc(r.id)}"${r.id === "helper" ? " selected" : ""}>${esc(fullName(r))}</option>`).join("");
-  b += `<section class="card mt18 narrow-form"><div class="card-head"><h2>${icon("users")}New staff account</h2></div>`
-    + `<form method="post" action="/accounts/create">${csrfField(v)}`
-    + `<div class="field"><label for="new-name">Minecraft name</label><input class="input" id="new-name" name="name" maxlength="16" `
-    + `autocapitalize="off" spellcheck="false" required></div>`
+    .map((r) => `<option value="${esc(r.id)}"${r.id === (draft?.role || "helper") ? " selected" : ""}>${esc(fullName(r))}</option>`).join("");
+  b += `<section class="card mt18 narrow-form"><div class="card-head"><h2>${icon("users")}New staff account</h2></div>`;
+  if (!servers.main || !servers.staff) {
+    b += `<div class="notice sand">${icon("warn")}<div>The main and the staff Discord server have to be set first. `
+      + (isFounder(v.account) ? `<a href="/settings">Open Settings</a>` : "Ask a founder to do it under Settings.") + `</div></div></section>`;
+    return page("Accounts", v, "/accounts", b);
+  }
+  b += `<form method="post" action="/accounts/create">${csrfField(v)}`
+    + field("new-name", "name", "Preferred nickname", draft?.name ?? "", "They sign in with this name, and the site shows it.", `maxlength="${MAX_NAME}"`)
+    + field("new-discord", "discord_id", "Discord user ID", draft?.discordId ?? "", "They have to be in the staff server.", ID_ATTRS)
+    + field("new-channel", "channel_id", "Diary channel ID", draft?.channelId ?? "", "The channel of their diary; the site links to it.", ID_ATTRS)
     + `<div class="field"><label for="new-role">Role</label><select class="input" id="new-role" name="role" required>${options}</select></div>`
-    + `<p class="muted small">The site makes a random password and shows it to you once.</p>`
+    + `<p class="muted small">To copy an ID, turn on Developer Mode in Discord (User Settings, Advanced), then right-click the person or the `
+    + `channel. The site makes a random password and shows it to you once.</p>`
     + `<button class="btn primary" type="submit">${icon("check")}Create account</button></form></section>`;
   return page("Accounts", v, "/accounts", b);
+}
+
+export function deletePage(v: Viewer, a: Account): string {
+  return page("Delete account", v, "/accounts", `<div class="card narrow"><div class="empty">${icon("warn")}<h2>Delete ${esc(a.name)}?</h2>`
+    + `<p>Their website account and password are removed and they are signed out at once. This cannot be undone. Their Discord account `
+    + `and diary channel stay as they are.</p><div class="actions center-row"><a class="btn" href="/accounts">Keep it</a>`
+    + `<form class="inline" method="post" action="/accounts/delete">${csrfField(v)}<input type="hidden" name="name" value="${esc(a.name)}">`
+    + `<button class="btn danger" type="submit">${icon("x")}Delete account</button></form></div></div></div>`);
+}
+
+// ------------------------------------------------------------------ settings
+
+export function settingsPage(v: Viewer, s: Servers, connected: boolean, n: Notice | null): string {
+  const hint = (g: Guild | null, text: string) => (g?.name ? `Now: ${g.name}` : text);
+  const b = `<div class="page-head"><div><div class="eyebrow">Founders</div><h1>Settings</h1><p>The Discord servers the site looks `
+    + `staff members and diaries up in.</p></div></div>${notice(n)}`
+    + (connected ? "" : `<div class="notice sand">${icon("warn")}<div>The Discord bot token is not set, so the site cannot check any ID yet. `
+      + `It is saved from the project folder with <code>npx.cmd wrangler secret put DISCORD_BOT_TOKEN</code>, never on this page.</div></div>`)
+    + `<section class="card narrow-form"><div class="card-head"><h2>${icon("shield")}Discord servers</h2></div>`
+    + `<form method="post" action="/settings">${csrfField(v)}`
+    + field("main", "main", "Main server ID", s.main?.id ?? "", hint(s.main, "The public Myrren SMP server."), ID_ATTRS)
+    + field("staff", "staff", "Staff server ID", s.staff?.id ?? "", hint(s.staff, "The server for staff only."), ID_ATTRS)
+    + `<p class="muted small">Turn on Developer Mode in Discord (User Settings, Advanced), right-click the server's icon and choose Copy `
+    + `Server ID. The bot has to be in both servers.</p>`
+    + `<button class="btn primary" type="submit">${icon("check")}Save</button></form></section>`;
+  return page("Settings", v, "/settings", b);
 }
 
 // ------------------------------------------------------------------ errors

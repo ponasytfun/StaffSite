@@ -1,15 +1,19 @@
 import { handleBot, PREFIX } from "./bot";
 import * as pages from "./pages";
+import { checkMember, Discord, validId, type Guild } from "./discord";
 import { hash, verify, weakness } from "./passwords";
 import { role } from "./roles";
-import { adminRole, createProblem, manageProblem, type Account } from "./rules";
+import { adminRole, createProblem, deleteProblem, isFounder, manageProblem, MAX_NAME, validNickname } from "./rules";
 import { SESSION_HOURS, Store } from "./store";
 import { randomToken, sha256 } from "./util";
 
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** The secret the staff bot signs its calls to this site with. */
   BOT_TOKEN?: string;
+  /** The Discord bot's own token, for looking up servers, members and channels. */
+  DISCORD_BOT_TOKEN?: string;
 }
 
 const COOKIE = "__Host-staff";
@@ -80,6 +84,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   const path = url.pathname;
   const now = Date.now();
   const store = new Store(env.DB);
+  const discord = new Discord(env.DISCORD_BOT_TOKEN?.trim());
 
   if (path.startsWith(PREFIX)) return handleBot(req, path, store, env.BOT_TOKEN, await addressBucket(req, "bot"), now);
   if (path.startsWith("/static/")) return env.ASSETS.fetch(req);
@@ -91,7 +96,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (path === "/login") {
     if (!post) return html(pages.login(null, ""));
     const f = await form(req);
-    const name = (f?.get("name") ?? "").trim().slice(0, 16);
+    const name = (f?.get("name") ?? "").normalize("NFC").trim().slice(0, MAX_NAME);
     const password = f?.get("password") ?? "";
     const byAddress = await addressBucket(req, "login");
     const byName = `name:${name.toLowerCase()}`;
@@ -142,8 +147,12 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   if (path === "/accounts" || path.startsWith("/accounts/")) {
     if (account.kind !== "admin") return html(pages.problem(viewer, 403, "Admins only", "Only admin accounts manage accounts."), 403);
-    if (path === "/accounts" && !post) return html(pages.accountsPage(viewer, await store.all(), null, now));
-    if (post) return manage(store, viewer, path.slice("/accounts/".length), f!, now);
+    if (path === "/accounts" && !post) return html(pages.accountsPage(viewer, await store.all(), await store.servers(), null, now));
+    if (post) return manage(store, discord, viewer, path.slice("/accounts/".length), f!, now);
+  }
+  if (path === "/settings") {
+    if (!isFounder(account)) return html(pages.problem(viewer, 403, "Founders only", "Only founders change the site's settings."), 403);
+    return post ? saveSettings(store, discord, viewer, f!) : html(pages.settingsPage(viewer, await store.servers(), discord.connected, null));
   }
   if (path === "/account/password" && post) return changePassword(store, viewer, f!, now);
   return html(pages.problem(viewer, 404, "Not found", "There is no page here."), 404);
@@ -169,18 +178,56 @@ async function changePassword(store: Store, v: pages.Viewer, f: URLSearchParams,
   return redirect("/login", { "set-cookie": `${COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0` });
 }
 
-async function manage(store: Store, v: pages.Viewer, what: string, f: URLSearchParams, now: number): Promise<Response> {
-  const name = (f.get("name") ?? "").trim();
-  const show = async (n: pages.Notice, status = 200) => html(pages.accountsPage(v, await store.all(), n, now), status);
+/** Saves the two server ids. With a working token the bot must be in both servers; without one they are saved unchecked. */
+async function saveSettings(store: Store, discord: Discord, v: pages.Viewer, f: URLSearchParams): Promise<Response> {
+  const main: Guild = { id: (f.get("main") ?? "").trim(), name: "" };
+  const staff: Guild = { id: (f.get("staff") ?? "").trim(), name: "" };
+  const refuse = (text: string) => html(pages.settingsPage(v, { main, staff }, discord.connected, { tone: "rose", text }), 400);
+  if (!validId(main.id)) return refuse("The main server ID is not a Discord ID (17 to 20 digits).");
+  if (!validId(staff.id)) return refuse("The staff server ID is not a Discord ID (17 to 20 digits).");
+  const [m, s] = await Promise.all([discord.guild(main.id), discord.guild(staff.id)]);
+  if (m.state === "missing") return refuse(`Main server: ${m.why}`);
+  if (s.state === "missing") return refuse(`Staff server: ${s.why}`);
+  if (m.state === "ok") main.name = m.value.name;
+  if (s.state === "ok") staff.name = s.value.name;
+  await store.saveServers(main, staff);
+  const unchecked = m.state === "unchecked" ? m.why : s.state === "unchecked" ? s.why : null;
+  return html(pages.settingsPage(v, { main, staff }, discord.connected, unchecked
+    ? { tone: "sand", text: `Saved, but not checked with Discord. ${unchecked}` }
+    : { tone: "sage", text: "Saved. The bot is in both servers." }));
+}
+
+async function manage(store: Store, discord: Discord, v: pages.Viewer, what: string, f: URLSearchParams, now: number): Promise<Response> {
+  const name = (f.get("name") ?? "").normalize("NFC").trim();
+  const show = async (n: pages.Notice, status = 200, draft?: pages.Draft) =>
+    html(pages.accountsPage(v, await store.all(), await store.servers(), n, now, draft), status);
+  const target = validNickname(name) ? await store.find(name) : null;
   if (what === "create") {
-    const roleId = f.get("role") ?? "";
-    const existing = /^[A-Za-z0-9_]{3,16}$/.test(name) ? await store.find(name) : null;
-    const problem = createProblem(v.account, name, roleId, existing);
-    if (problem) return show({ tone: "rose", text: problem }, 400);
-    const r = await store.upsertStaff(name, null, roleId, null, now);
-    return show({ tone: "sage", text: `Account made for ${r.account.name}.`, secret: r.password ?? undefined });
+    const draft: pages.Draft = { name, role: f.get("role") ?? "", discordId: (f.get("discord_id") ?? "").trim(), channelId: (f.get("channel_id") ?? "").trim() };
+    const refuse = (text: string) => show({ tone: "rose", text }, 400, draft);
+    const problem = createProblem(v.account, name, draft.role, target);
+    if (problem) return refuse(problem);
+    if (!validId(draft.discordId)) return refuse("The Discord user ID is not a Discord ID (17 to 20 digits).");
+    if (!validId(draft.channelId)) return refuse("The diary channel ID is not a Discord ID (17 to 20 digits).");
+    const { main, staff } = await store.servers();
+    if (!main || !staff) return refuse("A founder has to set the main and the staff server under Settings first.");
+    const same = await store.findByDiscord(draft.discordId);
+    if (same) return refuse(`That Discord user already has an account: ${same.name}.`);
+    const check = await checkMember(discord, { main, staff }, draft.discordId, draft.channelId);
+    if (check.problem) return refuse(check.problem);
+    const password = await store.createStaff({
+      name, role: draft.role, discordId: draft.discordId, discordName: check.username, diaryChannelId: draft.channelId, diaryUrl: check.diaryUrl,
+    }, now);
+    const who = check.username ? `${name} (@${check.username} on Discord)` : name;
+    return show({ tone: "sage", text: [`Account made for ${who}. They sign in as "${name}".`, ...check.warnings].join(" "), secret: password });
   }
-  const target: Account | null = /^[A-Za-z0-9_]{3,16}$/.test(name) ? await store.find(name) : null;
+  if (what === "confirm-delete" || what === "delete") {
+    const refused = deleteProblem(v.account, target);
+    if (refused) return show({ tone: "rose", text: refused }, 400);
+    if (what === "confirm-delete") return html(pages.deletePage(v, target!));
+    const gone = await store.deleteStaff(target!.name);
+    return show(gone ? { tone: "sage", text: `${target!.name}'s account is deleted.` } : { tone: "rose", text: "That account was already gone." });
+  }
   const problem = manageProblem(v.account, target);
   if (problem) return show({ tone: "rose", text: problem }, 400);
   if (what === "disable" || what === "enable") {

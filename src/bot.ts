@@ -1,5 +1,5 @@
 import { roles } from "./roles";
-import { botChangeProblem, botProblem, label, validName, type Account } from "./rules";
+import { botChangeProblem, botProblem, label, validName, validNickname, type Account } from "./rules";
 import type { Store } from "./store";
 import { sameSecret } from "./util";
 
@@ -24,6 +24,9 @@ export const describe = (a: Account) => ({
   kind: a.kind,
   admin_title: a.adminTitle,
   diary_url: a.diaryUrl,
+  discord_user_id: a.discordId,
+  discord_username: a.discordName,
+  diary_channel_id: a.diaryChannelId,
   disabled: a.disabled,
   created_at: a.createdAt,
   last_login_at: a.lastLoginAt === 0 ? null : a.lastLoginAt,
@@ -62,10 +65,11 @@ export async function handleBot(req: Request, path: string, store: Store, token:
     }
     const name = body.minecraft_name;
     const role = typeof body.role === "string" ? body.role.toLowerCase() : body.role;
-    const diary = body.diary_url ?? null;
     const uuid = body.minecraft_uuid ?? null;
     if (uuid !== null && (typeof uuid !== "string" || !UUID.test(uuid))) return error(400, "minecraft_uuid is not a UUID.");
     const existing = validName(name as string) ? await store.find(name as string) : null;
+    // A call without diary_url keeps the diary; null or "" takes it away.
+    const diary = "diary_url" in body ? body.diary_url : existing?.diaryUrl ?? null;
     const problem = botProblem(name, role, diary, existing);
     if (problem) return error(existing?.kind === "admin" ? 409 : 400, problem);
     const r = await store.upsertStaff(existing?.name ?? (name as string), uuid as string | null, role as string,
@@ -73,8 +77,11 @@ export async function handleBot(req: Request, path: string, store: Store, token:
     return json(r.created ? 201 : 200, { created: r.created, account: describe(r.account), ...(r.password ? { password: r.password } : {}) });
   }
   if (parts.length >= 2 && parts[0] === "accounts") {
-    const name = decodeURIComponent(parts[1]!);
-    if (!validName(name)) return error(400, "That is not a Minecraft name.");
+    let name = "";
+    try {
+      name = decodeURIComponent(parts[1]!).normalize("NFC");
+    } catch { /* broken escapes are not a name; refused below */ }
+    if (!validNickname(name)) return error(400, "That is not an account name.");
     const existing = await store.find(name);
     if (parts.length === 2) {
       if (method !== "GET") return error(405, "Use GET.");

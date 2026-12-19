@@ -317,4 +317,6 @@ code, kbd { font-family: var(--mono); font-size: .9em; background: rgba(66, 74, 
 /* StaffSite (Cloudflare): the one-time password notice and the new-account form. */
 code.secret { font-size: 15px; padding: 3px 8px; user-select: all; letter-spacing: .04em; }
 .narrow-form { max-width: 520px; }
+.row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.center-row { justify-content: center; }
 select.input { appearance: none; cursor: pointer; }

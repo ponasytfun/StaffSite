@@ -1,3 +1,4 @@
+import type { Guild, Servers } from "./discord";
 import type { Account, AdminTitle, Kind } from "./rules";
 import { generate, hash } from "./passwords";
 import { randomToken, sha256 } from "./util";
@@ -6,11 +7,13 @@ import { randomToken, sha256 } from "./util";
 
 interface Row {
   name: string; uuid: string | null; role: string; kind: Kind; admin_title: AdminTitle | null; diary_url: string | null;
+  discord_id: string | null; discord_name: string | null; diary_channel_id: string | null;
   password_hash: string; password_set_at: number; disabled: number; created_at: number; last_login_at: number;
 }
 
 const toAccount = (r: Row): Account => ({
   name: r.name, uuid: r.uuid, role: r.role, kind: r.kind, adminTitle: r.admin_title, diaryUrl: r.diary_url,
+  discordId: r.discord_id, discordName: r.discord_name, diaryChannelId: r.diary_channel_id,
   passwordSetAt: r.password_set_at, disabled: r.disabled === 1, createdAt: r.created_at, lastLoginAt: r.last_login_at,
 });
 
@@ -23,6 +26,11 @@ export class Store {
 
   async find(name: string): Promise<Account | null> {
     const r = await this.db.prepare("SELECT * FROM accounts WHERE name_key = ?").bind(name.toLowerCase()).first<Row>();
+    return r ? toAccount(r) : null;
+  }
+
+  async findByDiscord(id: string): Promise<Account | null> {
+    const r = await this.db.prepare("SELECT * FROM accounts WHERE discord_id = ?").bind(id).first<Row>();
     return r ? toAccount(r) : null;
   }
 
@@ -50,6 +58,41 @@ export class Store {
         password_set_at, disabled, created_at) VALUES (?, ?, ?, ?, 'staff', NULL, ?, ?, ?, 0, ?)`)
       .bind(name.toLowerCase(), name, uuid, role, diaryUrl, await hash(password), now, now).run();
     return { created: true, account: (await this.find(name))!, password };
+  }
+
+  /** A staff account made on the Accounts page, tied to a Discord account. Returns its password, once. */
+  async createStaff(a: { name: string; role: string; discordId: string; discordName: string | null; diaryChannelId: string; diaryUrl: string },
+    now: number): Promise<string> {
+    const password = generate();
+    await this.db.prepare(`INSERT INTO accounts (name_key, name, uuid, role, kind, admin_title, diary_url, discord_id, discord_name,
+        diary_channel_id, password_hash, password_set_at, disabled, created_at) VALUES (?, ?, NULL, ?, 'staff', NULL, ?, ?, ?, ?, ?, ?, 0, ?)`)
+      .bind(a.name.toLowerCase(), a.name, a.role, a.diaryUrl, a.discordId, a.discordName, a.diaryChannelId, await hash(password), now, now).run();
+    return password;
+  }
+
+  /** Deletes a staff account for good, with its sessions. Never an admin account, whatever the caller checked. */
+  async deleteStaff(name: string): Promise<boolean> {
+    const key = name.toLowerCase();
+    const [, r] = await this.db.batch([
+      this.db.prepare("DELETE FROM sessions WHERE name_key IN (SELECT name_key FROM accounts WHERE name_key = ? AND kind = 'staff')").bind(key),
+      this.db.prepare("DELETE FROM accounts WHERE name_key = ? AND kind = 'staff'").bind(key),
+    ]);
+    return r!.meta.changes > 0;
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  async servers(): Promise<Servers> {
+    const { results } = await this.db.prepare("SELECT key, value FROM settings").all<{ key: string; value: string }>();
+    const at = new Map(results.map((r) => [r.key, r.value]));
+    const guild = (k: string): Guild | null => (at.get(`${k}_id`) ? { id: at.get(`${k}_id`)!, name: at.get(`${k}_name`) ?? "" } : null);
+    return { main: guild("main"), staff: guild("staff") };
+  }
+
+  async saveServers(main: Guild, staff: Guild): Promise<void> {
+    const put = (k: string, v: string) => this.db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(k, v);
+    await this.db.batch([put("main_id", main.id), put("main_name", main.name), put("staff_id", staff.id), put("staff_name", staff.name)]);
   }
 
   /** A new random password; every session of the account ends. */
