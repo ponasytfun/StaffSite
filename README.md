@@ -4,11 +4,12 @@ The staff handbook and staff accounts of the Myrren SMP Minecraft server: what e
 
 ## What it does
 
-- **Handbook.** One page for each staff role, with its duties, tools, escalation and do's and don'ts. There is also a chain-of-escalation ladder. The text comes from `roles/roles.yml`. GM is the General Manager, CM the Community Manager and SM the Staff Manager. No LuckPerms group holds the Staff Manager job, so it is listed under `jobs` in the file and shown on the roles page as text only: it has no badge and cannot be given to an account.
+- **Handbook.** One page for each staff role, with its duties, tools, escalation and do's and don'ts. There is also a chain-of-escalation ladder. The text comes from `roles/roles.yml`. GM is the General Manager, CM the Community Manager and SM the Staff Manager. The Staff Manager, the three assistants (GMA, CMA, SMA) and the PR team have no badge or seal picture of their own: each names the seal it borrows (`seal:`) and shows its short name where the others show a badge (`badge: false`).
 - **Accounts.** Every account has a name to sign in with and a role.
   - **Staff accounts** come from an admin on the Accounts page, who fills in the preferred nickname, the Discord user ID, the diary channel ID and the role, or from the staff bot (see the API below). The site looks the IDs up in Discord and refuses a user who is not in the staff server or a channel the bot cannot see.
-  - **Admin accounts** (Founder, Owner or Administrator) come from `npm run create-admin`. Admins can create, disable and enable staff accounts and give them new passwords. Only a founder can change a founder's account or delete a staff account.
+  - **Admin accounts** (Founder, Owner or Administrator) come from `npm run create-admin`. Admins can create, disable and enable staff accounts and give them new passwords. Only a founder can change a founder's account. Only a founder can delete an account, staff or admin, and never their own.
 - **Settings.** Founders set the IDs of the main and the staff Discord server. Accounts can be made on the site once both are set.
+- **Diaries.** A member reads their own diary channel on the site, newest first, 50 messages a page: text, pictures and the text of bot embeds. It is read-only: the site only ever sends GET requests to Discord. Admins read every diary, mark messages as important (the site keeps a copy of the text) and write notes that only the site shows. The bot needs View Channel and Read Message History in each diary channel, and Message Content Intent turned on in the Developer Portal.
 - **Dashboard.** Each member sees their role's job, who they go to, and a button that opens their diary.
 
 ## Security
@@ -17,8 +18,8 @@ The staff handbook and staff accounts of the Myrren SMP Minecraft server: what e
 - **Sessions:** a random 256-bit cookie, `__Host-staff` (`Secure`, `HttpOnly`, `SameSite=Strict`), that lasts 12 hours. D1 stores only its SHA-256. Changing a password, disabling an account or resetting its password ends every session of that account.
 - **Forms:** every form carries a CSRF token from the session, and the request's origin must be this site.
 - **Throttle:** after 5 wrong tries in 15 minutes, both the name and the address wait. Addresses are stored as hashes only.
-- **Pages:** no scripts and no inline styles. The Content-Security-Policy enforces both. Everything from the database is escaped.
-- **Tokens:** `BOT_TOKEN` (a random string the staff bot signs its calls with) and `DISCORD_BOT_TOKEN` (the Discord bot's own token, used only to read servers, members and channels) are Worker secrets, never stored in the repo. After `secret put`, type only the secret's name and paste the value when it asks: names of secrets are not hidden.
+- **Pages:** no scripts and no inline styles. The Content-Security-Policy enforces both. Everything from the database and from Discord is escaped. Pictures load only from this site and from Discord's two file hosts.
+- **Tokens:** `BOT_TOKEN` (a random string the staff bot signs its calls with) and `DISCORD_BOT_TOKEN` (the Discord bot's own token, used only to read servers, members, channels and diary messages) are Worker secrets, never stored in the repo. After `secret put`, type only the secret's name and paste the value when it asks: names of secrets are not hidden.
 
 ## Run it locally
 

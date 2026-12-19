@@ -1,9 +1,15 @@
 import type { Guild, Servers } from "./discord";
+import { MAX_MARKS, MAX_NOTES } from "./diary";
 import type { Account, AdminTitle, Kind } from "./rules";
 import { generate, hash } from "./passwords";
 import { randomToken, sha256 } from "./util";
 
-/** Everything the site keeps in D1: accounts, sessions and the throttle's failures. */
+/** Everything the site keeps in D1: accounts, sessions, the throttle's failures, and what admins marked in diaries. */
+
+/** A diary message an admin marked as important, with the copy of its text made then. */
+export interface Mark { messageId: string; author: string; text: string; postedAt: number; markedBy: string; markedAt: number }
+/** A note an admin wrote on the website about a diary. */
+export interface Note { id: number; author: string; text: string; createdAt: number }
 
 interface Row {
   name: string; uuid: string | null; role: string; kind: Kind; admin_title: AdminTitle | null; diary_url: string | null;
@@ -70,14 +76,58 @@ export class Store {
     return password;
   }
 
-  /** Deletes a staff account for good, with its sessions. Never an admin account, whatever the caller checked. */
-  async deleteStaff(name: string): Promise<boolean> {
+  /** Deletes an account for good, with its sessions. Who may delete whom is decided in rules.ts. */
+  async deleteAccount(name: string): Promise<boolean> {
     const key = name.toLowerCase();
     const [, r] = await this.db.batch([
-      this.db.prepare("DELETE FROM sessions WHERE name_key IN (SELECT name_key FROM accounts WHERE name_key = ? AND kind = 'staff')").bind(key),
-      this.db.prepare("DELETE FROM accounts WHERE name_key = ? AND kind = 'staff'").bind(key),
+      this.db.prepare("DELETE FROM sessions WHERE name_key = ?").bind(key),
+      this.db.prepare("DELETE FROM accounts WHERE name_key = ?").bind(key),
     ]);
     return r!.meta.changes > 0;
+  }
+
+  // ---------------------------------------------------------------- diaries
+
+  async marks(channelId: string): Promise<Mark[]> {
+    const { results } = await this.db.prepare(`SELECT message_id, author, text, posted_at, marked_by, marked_at FROM diary_marks
+        WHERE channel_id = ? ORDER BY marked_at DESC`).bind(channelId)
+      .all<{ message_id: string; author: string; text: string; posted_at: number; marked_by: string; marked_at: number }>();
+    return results.map((r) => ({ messageId: r.message_id, author: r.author, text: r.text, postedAt: r.posted_at, markedBy: r.marked_by, markedAt: r.marked_at }));
+  }
+
+  /** Marks a message, or refreshes the copy of one already marked. False when the diary has its full number of marks. */
+  async mark(channelId: string, m: Mark): Promise<boolean> {
+    const others = await this.db.prepare("SELECT COUNT(*) AS n FROM diary_marks WHERE channel_id = ? AND message_id <> ?")
+      .bind(channelId, m.messageId).first<{ n: number }>();
+    if ((others?.n ?? 0) >= MAX_MARKS) return false;
+    await this.db.prepare(`INSERT INTO diary_marks (channel_id, message_id, author, text, posted_at, marked_by, marked_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(channel_id, message_id) DO UPDATE SET author = excluded.author,
+        text = excluded.text, posted_at = excluded.posted_at`)
+      .bind(channelId, m.messageId, m.author, m.text, m.postedAt, m.markedBy, m.markedAt).run();
+    return true;
+  }
+
+  async unmark(channelId: string, messageId: string): Promise<void> {
+    await this.db.prepare("DELETE FROM diary_marks WHERE channel_id = ? AND message_id = ?").bind(channelId, messageId).run();
+  }
+
+  async notes(channelId: string): Promise<Note[]> {
+    const { results } = await this.db.prepare("SELECT id, author, text, created_at FROM diary_notes WHERE channel_id = ? ORDER BY created_at DESC")
+      .bind(channelId).all<{ id: number; author: string; text: string; created_at: number }>();
+    return results.map((r) => ({ id: r.id, author: r.author, text: r.text, createdAt: r.created_at }));
+  }
+
+  /** False when the diary has its full number of notes. */
+  async addNote(channelId: string, author: string, text: string, now: number): Promise<boolean> {
+    const have = await this.db.prepare("SELECT COUNT(*) AS n FROM diary_notes WHERE channel_id = ?").bind(channelId).first<{ n: number }>();
+    if ((have?.n ?? 0) >= MAX_NOTES) return false;
+    await this.db.prepare("INSERT INTO diary_notes (channel_id, author, text, created_at) VALUES (?, ?, ?, ?)").bind(channelId, author, text, now).run();
+    return true;
+  }
+
+  async deleteNote(channelId: string, id: number): Promise<boolean> {
+    const r = await this.db.prepare("DELETE FROM diary_notes WHERE channel_id = ? AND id = ?").bind(channelId, id).run();
+    return r.meta.changes > 0;
   }
 
   // ---------------------------------------------------------------- settings

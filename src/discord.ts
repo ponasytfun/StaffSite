@@ -1,8 +1,11 @@
 /**
- * Read-only lookups in Discord with the DISCORD_BOT_TOKEN secret: a server, a member, a channel. The site never writes to
+ * Read-only lookups in Discord with the DISCORD_BOT_TOKEN secret: a server, a member, a channel and a diary channel's
+ * messages. The site never writes to
  * Discord. Every answer is either the thing, or "missing" (Discord says no), or "unchecked" (no token, or Discord did
  * not answer), so a page can tell a wrong id from an id nobody could check.
  */
+import { PAGE_SIZE, toMessage, type Message } from "./diary";
+
 const API = "https://discord.com/api/v10";
 const TIMEOUT_MS = 5000;
 
@@ -12,6 +15,8 @@ export interface Guild { id: string; name: string }
 export interface Member { id: string; username: string; bot: boolean }
 export interface Channel { id: string; guildId: string | null }
 export interface Servers { main: Guild | null; staff: Guild | null }
+/** One page of a diary, newest first. `oldest` is the id to ask the next page before; `more` says there may be one. */
+export interface DiaryPage { messages: Message[]; oldest: string | null; more: boolean }
 
 /** A Discord id: 17 to 20 digits. */
 export const validId = (id: string | null | undefined): id is string => typeof id === "string" && /^\d{17,20}$/.test(id);
@@ -21,7 +26,8 @@ export const diaryLink = (guildId: string, channelId: string): string => `https:
 type Get = (url: string, init: RequestInit) => Promise<Response>;
 
 export class Discord {
-  constructor(private readonly token: string | undefined, private readonly get: Get = (url, init) => fetch(url, init)) {}
+  constructor(private readonly token: string | undefined, private readonly get: Get = (url, init) => fetch(url, init),
+    private readonly api: string = API) {}
 
   get connected(): boolean {
     return !!this.token;
@@ -43,10 +49,27 @@ export class Discord {
       (j) => ({ id: String(j.id), guildId: typeof j.guild_id === "string" ? j.guild_id : null }));
   }
 
+  messages(channelId: string, before: string | null): Promise<Found<DiaryPage>> {
+    const path = `/channels/${channelId}/messages?limit=${PAGE_SIZE}` + (before ? `&before=${before}` : "");
+    return this.read(path, "The bot cannot read that diary channel. It needs View Channel and Read Message History there.", (j) => {
+      const raw = Array.isArray(j) ? (j as Record<string, unknown>[]) : [];
+      return {
+        messages: raw.map(toMessage).filter((m): m is Message => m !== null),
+        oldest: raw.length > 0 ? String(raw[raw.length - 1]!.id) : null,
+        more: raw.length === PAGE_SIZE,
+      };
+    });
+  }
+
+  /** One message of a channel; the value is null for a kind of message the diary does not show. */
+  message(channelId: string, id: string): Promise<Found<Message | null>> {
+    return this.read(`/channels/${channelId}/messages/${id}`, "That message is not in the diary channel any more.", toMessage);
+  }
+
   private async read<T>(path: string, missing: string, map: (j: Record<string, unknown>) => T): Promise<Found<T>> {
     if (!this.token) return { state: "unchecked", why: "The Discord bot token is not set on the site." };
     try {
-      const r = await this.get(API + path, {
+      const r = await this.get(this.api + path, {
         headers: { authorization: `Bot ${this.token}`, "user-agent": "DiscordBot (https://discord.com, 1.0)" },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });

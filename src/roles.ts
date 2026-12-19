@@ -1,6 +1,6 @@
 import { JOBS, ROLES } from "./roles.generated";
 
-/** One staff rank, from roles/roles.yml: one LuckPerms group of the server. */
+/** One staff role, from roles/roles.yml. */
 export interface Role {
   id: string;
   name: string;
@@ -10,6 +10,10 @@ export interface Role {
   colour: string;
   tier: string | null;
   group: string;
+  /** The role whose seal picture this one shows: its own id, or a neighbour's. */
+  seal: string;
+  /** The role whose badge picture this one shows; empty when it shows its short name instead. */
+  badge: string;
   summary: string;
   duties: string[];
   powers: string[];
@@ -18,7 +22,7 @@ export interface Role {
   donts: string[];
 }
 
-/** A staff job no LuckPerms group holds (the Staff Manager): text only, never an account role. */
+/** A staff job described as text only, never an account role. */
 export interface Job {
   id: string;
   name: string;

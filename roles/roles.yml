@@ -1,13 +1,10 @@
-# The staff roles of the staff website (1.0.0-beta.19). One entry per LuckPerms group of the hosted server that is a
-# staff job; the id is the group name, the badge and seal pictures are the ones the resource pack draws for it
-# (tools/assets_badges.py). Shipped inside the plugin, not copied to the data folder.
-#
-# Staff Desk powers and ban lengths are NOT written here: the website reads them from the live Staff Desk settings
-# (config.yml, section staff), so the guide always says what the plugin really allows.
+# The staff roles of the staff website. The id of a role that is a LuckPerms group of the server is the group name, and
+# its badge and seal pictures are the ones the resource pack draws for it. A role without a group of its own names the
+# seal it borrows (seal:) and shows its short name where the others show a badge picture (badge: false).
 #
 # The owner confirmed the abbreviations on 2026-12-17: GM = General Manager (the overseer group), CM = Community Manager
-# (the manager group), SM = Staff Manager. No LuckPerms group of the hosted server is the Staff Manager, so that job is
-# described under "jobs" below, without a badge, a seal or a group of its own. Senior Moderator is a different rank.
+# (the manager group), SM = Staff Manager. On 2026-12-19 the owner made the Staff Manager a role an account can hold and
+# added the three assistants (GMA, CMA, SMA) and the PR team. Senior Moderator is a different rank from Staff Manager.
 roles:
   founder:
     name: Founder
@@ -303,18 +300,131 @@ roles:
     donts:
       - Do not give items from creative mode to anyone.
 
-# Jobs that no LuckPerms group holds. They are shown on the roles page as text only: no badge, no seal, no account role.
-jobs:
+  # Roles the owner added on 2026-12-19. No LuckPerms group of the server is any of them yet, so each borrows the seal
+  # of a role next to it (seal:) and shows its short name where the others show a badge picture (badge: false).
+  gma:
+    name: General Manager Assistant
+    short: GMA
+    weight: 93
+    colour: "#2ECC71"
+    group: Leadership
+    seal: overseer
+    badge: false
+    summary: The General Manager's right hand. Keeps the daily work of the staff team moving and stands in when the General Manager is away.
+    duties:
+      - Take the daily work the General Manager hands over, such as checking the staff log and chasing requests left waiting.
+      - Stand in for the General Manager when they are away, within what they agreed with you beforehand.
+      - Collect what the Community Manager, the Staff Manager and the administrators need decided, and bring it to the General Manager in one piece.
+      - Write down decisions and who made them, so the General Manager can read them later.
+    powers:
+      - No Staff Desk tier of its own; the founders give the rank this job needs.
+      - Reads every staff member's history on the website when the founders gave an admin account.
+    escalation: Goes to the General Manager, then the founders.
+    dos:
+      - Say clearly when you speak for the General Manager and when it is your own view.
+      - Hand back anything bigger than what you were asked to cover.
+    donts:
+      - Do not decide promotions, demotions or removals yourself.
+      - Do not overrule an administrator in the General Manager's name without asking them first.
+
+  cma:
+    name: Community Manager Assistant
+    short: CMA
+    weight: 89
+    colour: "#E74C3C"
+    group: Leadership
+    seal: manager
+    badge: false
+    summary: Helps the Community Manager look after the players - events, announcements, feedback and the mood of the community.
+    duties:
+      - Help plan and run events, and make sure staff know their part before one starts.
+      - Draft announcements for the Community Manager to check and post.
+      - Gather player feedback and suggestions, and bring the patterns to the Community Manager.
+      - Stand in for the Community Manager when they are away, within what they agreed with you beforehand.
+    powers:
+      - No Staff Desk tier of its own; the founders give the rank this job needs.
+    escalation: Goes to the Community Manager, then the General Manager.
+    dos:
+      - Check an announcement with the Community Manager before it goes out.
+      - Pass a player's complaint about staff to the Staff Manager, not to the staff member.
+    donts:
+      - Do not promise players a feature, a reward or a decision that is not yours to give.
+      - Do not post in the server's name without the Community Manager's say.
+
   staffmanager:
     name: Staff Manager
     short: SM
-    long: Staff Manager
+    weight: 88
+    colour: "#3498DB"
+    group: Leadership
+    seal: staff
+    badge: false
     summary: Manages the staff team itself - hiring, training, reviews and staff discipline. Not the same rank as Senior Moderator.
     duties:
       - Run staff applications and interviews, and bring the candidates to the General Manager and the founders.
       - Train new staff in their first weeks, and make sure everyone knows this guide.
       - Review every staff member's work regularly, using the staff log and their diary.
       - Handle complaints about staff and staff discipline - warnings, demotions and removals - with the General Manager.
-      - Make sure every staff member's diary, website account and LuckPerms rank match their job.
+      - Make sure every staff member's diary, website account and rank match their job.
+    powers:
+      - No Staff Desk tier of its own; the founders give the rank this job needs.
+      - Reads every staff member's diary on the website when the founders gave an admin account.
     escalation: Goes to the General Manager, then the founders.
-    note: No LuckPerms group on the server is the Staff Manager yet; the founders give this job to someone of their choice.
+    dos:
+      - Read a staff member's diary and log before a review, not after.
+      - Tell a staff member about a complaint in private, and hear their side first.
+    donts:
+      - Do not remove or demote anyone alone; decide it with the General Manager.
+      - Do not share what a staff member wrote in their diary with other staff.
+
+  sma:
+    name: Staff Manager Assistant
+    short: SMA
+    weight: 87
+    colour: "#3498DB"
+    group: Leadership
+    seal: staff
+    badge: false
+    summary: Helps the Staff Manager hire, train and review the staff team.
+    duties:
+      - Sort staff applications and prepare interviews for the Staff Manager.
+      - Help new staff through their first weeks and answer their questions about this guide.
+      - Check that diaries are kept up, and tell the Staff Manager when one has gone quiet.
+      - Stand in for the Staff Manager when they are away, within what they agreed with you beforehand.
+    powers:
+      - No Staff Desk tier of its own; the founders give the rank this job needs.
+    escalation: Goes to the Staff Manager, then the General Manager.
+    dos:
+      - Bring facts to a review - dates, log entries, diary entries - and leave the judgement to the Staff Manager.
+      - Keep what you learn about other staff to yourself.
+    donts:
+      - Do not warn, demote or remove a staff member yourself.
+      - Do not accept or reject an application alone.
+
+  prteam:
+    name: PR Team
+    short: PR
+    weight: 48
+    colour: "#E91E63"
+    group: Specialists
+    seal: media
+    badge: false
+    summary: Speaks for the server outside it - social media, partnerships and how Myrren SMP looks to new players.
+    duties:
+      - Run the server's social media pages and answer the people who write there.
+      - Make posts, pictures and clips that show the server as it really is.
+      - Look for partnerships and creators, and bring offers to the Community Manager.
+      - Tell the Community Manager early about anything that could hurt the server's name.
+    powers:
+      - No Staff Desk tier; a member of the PR team is not a moderator unless given a rank as well.
+    escalation: Goes to the Community Manager, then the General Manager.
+    dos:
+      - Check facts, dates and prices with the Community Manager before you post them.
+      - Keep one voice - friendly, clear and honest.
+    donts:
+      - Do not announce a feature or a date the founders have not confirmed.
+      - Do not argue with players in public; hand the case to staff.
+      - Do not share staff talk, player data or screenshots of staff channels.
+
+# Jobs described as text only, which no account holds. None at the moment.
+jobs: {}

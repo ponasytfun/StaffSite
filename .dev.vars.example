@@ -2,3 +2,5 @@
 BOT_TOKEN=replace-with-a-long-random-string-for-local-tests
 # Optional: the Discord bot's own token. Without it the site saves Discord IDs unchecked.
 # DISCORD_BOT_TOKEN=
+# Only for tests on this machine: another address for Discord's API. Anything but http://localhost or http://127.0.0.1 is ignored.
+# DISCORD_API=http://127.0.0.1:8799

@@ -18,6 +18,8 @@ const roles = Object.entries(doc.roles).map(([id, r]) => ({
   colour: r.colour ?? "",
   tier: r.tier ?? null,
   group: r.group ?? "Staff",
+  seal: r.seal ?? id,
+  badge: r.badge === false ? "" : (r.badge ?? id),
   summary: r.summary ?? "",
   duties: keep(r.duties),
   powers: keep(r.powers),

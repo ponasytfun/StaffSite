@@ -1,9 +1,11 @@
 import { handleBot, PREFIX } from "./bot";
 import * as pages from "./pages";
 import { checkMember, Discord, validId, type Guild } from "./discord";
+import { MAX_MARKS, MAX_NOTES, noteProblem, summary } from "./diary";
 import { hash, verify, weakness } from "./passwords";
 import { role } from "./roles";
-import { adminRole, createProblem, deleteProblem, isFounder, manageProblem, MAX_NAME, validNickname } from "./rules";
+import { adminRole, createProblem, deleteProblem, diaryViewProblem, isFounder, manageProblem, managesAccounts, marksDiaries, MAX_NAME, validNickname,
+  type Account } from "./rules";
 import { SESSION_HOURS, Store } from "./store";
 import { randomToken, sha256 } from "./util";
 
@@ -14,15 +16,26 @@ export interface Env {
   BOT_TOKEN?: string;
   /** The Discord bot's own token, for looking up servers, members and channels. */
   DISCORD_BOT_TOKEN?: string;
+  /** Another address for Discord's API, for tests on this machine: anything but http://localhost is ignored. */
+  DISCORD_API?: string;
+}
+
+function localApi(url: string | undefined): string | undefined {
+  try {
+    const u = new URL(url ?? "");
+    return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1") ? u.href.replace(/\/$/, "") : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const COOKIE = "__Host-staff";
 let decoyHash: Promise<string> | null = null;
 const decoy = () => (decoyHash ??= hash(randomToken()));
-const MAX_FORM = 4 * 1024;
+const MAX_FORM = 16 * 1024;
 
 const SECURITY: Record<string, string> = {
-  "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  "content-security-policy": "default-src 'none'; img-src 'self' https://cdn.discordapp.com https://media.discordapp.net; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
   "referrer-policy": "same-origin",
@@ -84,7 +97,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   const path = url.pathname;
   const now = Date.now();
   const store = new Store(env.DB);
-  const discord = new Discord(env.DISCORD_BOT_TOKEN?.trim());
+  const discord = new Discord(env.DISCORD_BOT_TOKEN?.trim(), undefined, localApi(env.DISCORD_API));
 
   if (path.startsWith(PREFIX)) return handleBot(req, path, store, env.BOT_TOKEN, await addressBucket(req, "bot"), now);
   if (path.startsWith("/static/")) return env.ASSETS.fetch(req);
@@ -150,6 +163,17 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (path === "/accounts" && !post) return html(pages.accountsPage(viewer, await store.all(), await store.servers(), null, now));
     if (post) return manage(store, discord, viewer, path.slice("/accounts/".length), f!, now);
   }
+  if (path === "/diaries" && !post) {
+    if (!managesAccounts(account)) return html(pages.problem(viewer, 403, "Admins only", "Only admin accounts read every diary."), 403);
+    return html(pages.diariesPage(viewer, await store.all()));
+  }
+  if (path === "/diary" && !post) {
+    const name = (url.searchParams.get("name") ?? "").normalize("NFC").trim();
+    if (!name && !account.diaryChannelId && managesAccounts(account)) return redirect("/diaries");
+    const owner = !name ? account : validNickname(name) ? await store.find(name) : null;
+    return showDiary(store, discord, viewer, owner, url.searchParams.get("before"), null);
+  }
+  if (path.startsWith("/diary/") && post) return diaryAction(store, discord, viewer, path.slice("/diary/".length), f!, now);
   if (path === "/settings") {
     if (!isFounder(account)) return html(pages.problem(viewer, 403, "Founders only", "Only founders change the site's settings."), 403);
     return post ? saveSettings(store, discord, viewer, f!) : html(pages.settingsPage(viewer, await store.servers(), discord.connected, null));
@@ -176,6 +200,61 @@ async function changePassword(store: Store, v: pages.Viewer, f: URLSearchParams,
   await store.setPassword(a.name, next, now);
   // Every session ended with the change; this browser signs in again with the new password.
   return redirect("/login", { "set-cookie": `${COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0` });
+}
+
+/** One page of a diary, read from Discord now, with what admins marked and wrote. */
+async function showDiary(store: Store, discord: Discord, v: pages.Viewer, owner: Account | null, before: string | null,
+  n: pages.Notice | null, status = 200, draft = ""): Promise<Response> {
+  const problem = diaryViewProblem(v.account, owner);
+  if (problem) {
+    const refused = !managesAccounts(v.account) && owner?.name.toLowerCase() !== v.account.name.toLowerCase();
+    return html(pages.problem(v, refused ? 403 : 404, "No diary to show", problem), refused ? 403 : 404);
+  }
+  const channel = owner!.diaryChannelId!;
+  const at = validId(before) ? before : null;
+  const [messages, marks, notes] = await Promise.all([discord.messages(channel, at), store.marks(channel), store.notes(channel)]);
+  return html(pages.diaryPage(v, owner!, { messages, marks, notes, before: at, notice: n, draft }), status);
+}
+
+/** Marking, unmarking and notes: admin accounts only. Nothing here writes to Discord. */
+async function diaryAction(store: Store, discord: Discord, v: pages.Viewer, what: string, f: URLSearchParams, now: number): Promise<Response> {
+  const name = (f.get("name") ?? "").normalize("NFC").trim();
+  const owner = validNickname(name) ? await store.find(name) : null;
+  const problem = diaryViewProblem(v.account, owner) ?? (marksDiaries(v.account) ? null : "Only admin accounts mark messages and write notes.");
+  if (problem) return html(pages.problem(v, 403, "Refused", problem), 403);
+  const channel = owner!.diaryChannelId!;
+  const show = (n: pages.Notice, status = 200, draft = "") => showDiary(store, discord, v, owner, f.get("before"), n, status, draft);
+  const refuse = (text: string, draft = "") => show({ tone: "rose", text }, 400, draft);
+  if (what === "mark" || what === "unmark") {
+    const id = f.get("message") ?? "";
+    if (!validId(id)) return refuse("That is not a message of this diary.");
+    if (what === "unmark") {
+      await store.unmark(channel, id);
+      return show({ tone: "sage", text: "The message is no longer marked as important." });
+    }
+    const m = await discord.message(channel, id);
+    if (m.state === "missing") return refuse(m.why);
+    if (m.state === "unchecked") return refuse(`Not marked. ${m.why}`);
+    if (!m.value) return refuse("That kind of message cannot be marked.");
+    const saved = await store.mark(channel, {
+      messageId: id, author: m.value.author, text: summary(m.value) || "(no text)", postedAt: m.value.at, markedBy: v.account.name, markedAt: now,
+    });
+    return saved ? show({ tone: "sage", text: "Marked as important." })
+      : refuse(`A diary can have at most ${MAX_MARKS} marked messages. Unmark one first.`);
+  }
+  if (what === "note") {
+    const text = (f.get("text") ?? "").replace(/\r\n?/g, "\n").trim();
+    const bad = noteProblem(text);
+    if (bad) return refuse(bad, text);
+    return await store.addNote(channel, v.account.name, text, now) ? show({ tone: "sage", text: "The note is saved." })
+      : refuse(`A diary can have at most ${MAX_NOTES} notes. Delete one first.`, text);
+  }
+  if (what === "note-delete") {
+    const id = Number(f.get("note"));
+    if (!Number.isSafeInteger(id)) return refuse("There is no such note.");
+    return await store.deleteNote(channel, id) ? show({ tone: "sage", text: "The note is deleted." }) : refuse("That note was already gone.");
+  }
+  return html(pages.problem(v, 404, "Not found", "There is no page here."), 404);
 }
 
 /** Saves the two server ids. With a working token the bot must be in both servers; without one they are saved unchecked. */
@@ -225,7 +304,7 @@ async function manage(store: Store, discord: Discord, v: pages.Viewer, what: str
     const refused = deleteProblem(v.account, target);
     if (refused) return show({ tone: "rose", text: refused }, 400);
     if (what === "confirm-delete") return html(pages.deletePage(v, target!));
-    const gone = await store.deleteStaff(target!.name);
+    const gone = await store.deleteAccount(target!.name);
     return show(gone ? { tone: "sage", text: `${target!.name}'s account is deleted.` } : { tone: "rose", text: "That account was already gone." });
   }
   const problem = manageProblem(v.account, target);

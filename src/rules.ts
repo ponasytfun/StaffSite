@@ -93,11 +93,23 @@ export function manageProblem(actor: Account, target: Account | null): string | 
   return null;
 }
 
-/** Why `actor` may not delete `target`, or null. Deleting cannot be undone: founders only, staff accounts only. */
+/** Why `actor` may not delete `target`, or null. Deleting cannot be undone: founders only, and never their own account. */
 export function deleteProblem(actor: Account, target: Account | null): string | null {
   if (!isFounder(actor)) return "Only a founder can delete accounts.";
   if (!target) return "There is no website account with that name.";
-  if (target.kind !== "staff") return "Only staff accounts can be deleted here; disable an admin account instead.";
+  if (target.name.toLowerCase() === actor.name.toLowerCase()) return "You cannot delete your own account.";
+  return null;
+}
+
+/** Only admin accounts read every diary, mark messages as important and write notes. */
+export const marksDiaries = managesAccounts;
+
+/** Why `viewer` may not read `owner`'s diary on the site, or null. Staff read their own; admin accounts read all. */
+export function diaryViewProblem(viewer: Account, owner: Account | null): string | null {
+  const own = owner !== null && owner.name.toLowerCase() === viewer.name.toLowerCase();
+  if (!own && !managesAccounts(viewer)) return "You can read your own diary only.";
+  if (!owner) return "There is no website account with that name.";
+  if (!owner.diaryChannelId) return own ? "Your diary is not linked yet. Ask an admin." : "That account has no diary channel linked.";
   return null;
 }
 

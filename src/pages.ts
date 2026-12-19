@@ -1,8 +1,10 @@
 import { icon } from "./icons";
-import { chain, fullName, groups, jobs, roles, type Role } from "./roles";
+import { chain, fullName, groups, jobs, role, roles, type Role } from "./roles";
 import { CSS_VERSION } from "./roles.generated";
-import type { Guild, Servers } from "./discord";
-import { deleteProblem, isFounder, label, manageProblem, MAX_NAME, TITLES, type Account } from "./rules";
+import type { DiaryPage, Found, Guild, Servers } from "./discord";
+import { jumpLink, looksHidden, MAX_NOTE, summary, type Message } from "./diary";
+import type { Mark, Note } from "./store";
+import { deleteProblem, isFounder, label, manageProblem, managesAccounts, marksDiaries, MAX_NAME, TITLES, type Account } from "./rules";
 import { MIN_LENGTH } from "./passwords";
 import { ago, date, esc } from "./util";
 
@@ -25,10 +27,18 @@ export interface Notice {
 }
 
 const when = (at: number, now: number) => `<time title="${esc(date(at))}">${esc(ago(at, now))}</time>`;
-const badge = (id: string) => `<img class="badge pixel" src="/static/badges/${esc(id)}.png" alt="" width="60" height="18">`;
-const seal = (id: string, size: string) =>
-  `<span class="seal ${size}"><img class="pixel" src="/static/seals/seal_${esc(id)}.png" alt=""></span>`;
 const chip = (cls: string, text: string) => `<span class="chip ${cls}">${esc(text)}</span>`;
+/** A role's badge picture, or its short name for a role that has no picture of its own. */
+function badge(id: string): string {
+  const r = role(id);
+  if (r && !r.badge) return chip("sand", r.short || r.name);
+  return `<img class="badge pixel" src="/static/badges/${esc(r?.badge ?? id)}.png" alt="" width="60" height="18">`;
+}
+const seal = (id: string, size: string) =>
+  `<span class="seal ${size}"><img class="pixel" src="/static/seals/seal_${esc(role(id)?.seal ?? id)}.png" alt=""></span>`;
+/** The link to an account's own diary: the page on this site, or Discord for an account that has only a link. */
+const ownDiary = (a: Account, cls: string, text: string) => (a.diaryChannelId ? `<a${cls} href="/diary">${icon("book")}${text}</a>`
+  : a.diaryUrl ? `<a${cls} href="${esc(a.diaryUrl)}" target="_blank" rel="noopener noreferrer">${icon("book")}${text}</a>` : "");
 const list = (items: string[], cls = "") => `<ul class="list ${cls}">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
 const csrfField = (v: Viewer) => `<input type="hidden" name="csrf" value="${esc(v.csrf)}">`;
 
@@ -53,11 +63,13 @@ function nav(v: Viewer, active: string): string {
   let b = `<nav class="nav">` + navLink("/", "home", "Dashboard", active) + navLink("/roles", "layers", "Staff roles", active);
   if (v.role) b += navLink(`/roles/${v.role.id}`, "compass", "My role", active);
   if (v.account.kind === "admin") {
-    b += `<div class="sep"></div><div class="label eyebrow">Oversight</div>` + navLink("/accounts", "users", "Accounts", active);
+    b += `<div class="sep"></div><div class="label eyebrow">Oversight</div>` + navLink("/accounts", "users", "Accounts", active)
+      + navLink("/diaries", "book", "Diaries", active);
     if (isFounder(v.account)) b += navLink("/settings", "shield", "Settings", active);
   }
   b += `<div class="sep"></div>` + navLink("/account", "key", "My account", active);
-  if (v.account.diaryUrl) {
+  if (v.account.diaryChannelId) b += navLink("/diary", "book", "My diary", active);
+  else if (v.account.diaryUrl) {
     b += `<a href="${esc(v.account.diaryUrl)}" target="_blank" rel="noopener noreferrer">${icon("book")}<span>My diary</span></a>`;
   }
   return b + `</nav>`;
@@ -190,9 +202,9 @@ export function dashboard(v: Viewer, now: number): string {
     + (a.lastLoginAt > 0 ? `<span class="muted small">Signed in ${when(a.lastLoginAt, now)}</span>` : "")
     + `</div>${r ? `<p>${esc(r.summary)}</p>` : ""}</div><div class="actions">`
     + (r ? `<a class="btn" href="/roles/${esc(r.id)}">${icon("compass")}My role guide</a>` : "")
-    + (a.diaryUrl ? `<a class="btn primary" href="${esc(a.diaryUrl)}" target="_blank" rel="noopener noreferrer">${icon("book")}Open my diary</a>` : "")
+    + ownDiary(a, ' class="btn primary"', "Open my diary")
     + `</div></div>`;
-  if (!a.diaryUrl) {
+  if (!a.diaryUrl && !a.diaryChannelId) {
     b += `<div class="notice sand mt18">${icon("book")}<div>Your diary is not linked yet. Ask an admin.</div></div>`;
   }
   if (r) {
@@ -219,7 +231,7 @@ export function accountPage(v: Viewer, n: Notice | null, now: number): string {
     + row("Name", esc(a.name)) + (a.discordId ? row("Discord", esc(a.discordName ? `@${a.discordName}` : a.discordId)) : "") + row("Shown as", esc(label(a)))
     + row("Kind", a.kind === "admin" ? "Admin account" : "Staff account (made by the staff bot or an admin)")
     + row("Role", v.role ? `<a href="/roles/${esc(v.role.id)}">${esc(fullName(v.role))}</a>` : esc(a.role))
-    + row("Diary", a.diaryUrl ? `<a href="${esc(a.diaryUrl)}" target="_blank" rel="noopener noreferrer">Open diary</a>`
+    + row("Diary", a.diaryChannelId ? `<a href="/diary">Read my diary</a>` : a.diaryUrl ? `<a href="${esc(a.diaryUrl)}" target="_blank" rel="noopener noreferrer">Open diary</a>`
       : `<span class="muted">Not linked yet; ask an admin.</span>`)
     + row("Password set", when(a.passwordSetAt, now)) + row("Account made", esc(date(a.createdAt)))
     + `</tbody></table></section><section class="card"><div class="card-head"><h2>${icon("key")}Change password</h2></div>`
@@ -290,10 +302,132 @@ export function accountsPage(v: Viewer, all: Account[], servers: Servers, n: Not
 
 export function deletePage(v: Viewer, a: Account): string {
   return page("Delete account", v, "/accounts", `<div class="card narrow"><div class="empty">${icon("warn")}<h2>Delete ${esc(a.name)}?</h2>`
-    + `<p>Their website account and password are removed and they are signed out at once. This cannot be undone. Their Discord account `
-    + `and diary channel stay as they are.</p><div class="actions center-row"><a class="btn" href="/accounts">Keep it</a>`
+    + `<p>${a.kind === "admin" ? `This is an admin account (${esc(TITLES[a.adminTitle ?? "other"])}). ` : ""}Their website account and `
+    + `password are removed and they are signed out at once. This cannot be undone. Their Discord account and diary channel stay as `
+    + `they are.</p><div class="actions center-row"><a class="btn" href="/accounts">Keep it</a>`
     + `<form class="inline" method="post" action="/accounts/delete">${csrfField(v)}<input type="hidden" name="name" value="${esc(a.name)}">`
     + `<button class="btn danger" type="submit">${icon("x")}Delete account</button></form></div></div></div>`);
+}
+
+// ------------------------------------------------------------------ diaries
+
+export function diariesPage(v: Viewer, all: Account[]): string {
+  const staff = all.filter((a) => a.kind === "staff");
+  let b = `<div class="page-head"><div><div class="eyebrow">Oversight</div><h1>Diaries</h1><p>Every staff member's diary channel, `
+    + `read from Discord. Nothing can be written to Discord from here.</p></div></div>`
+    + `<section class="card"><div class="scroll"><table class="table"><thead><tr><th>Member</th><th>Role</th><th>Diary</th></tr></thead><tbody>`;
+  for (const a of staff) {
+    const rid = a.role || "staff";
+    b += `<tr><td><div class="hrow">${seal(rid, "sm")}<div><strong>${esc(a.name)}</strong>`
+      + (a.discordId ? `<div class="muted small">${esc(a.discordName ? `@${a.discordName}` : a.discordId)}</div>` : "") + `</div></div></td>`
+      + `<td>${esc(label(a))}</td><td>`
+      + (a.diaryChannelId ? `<a class="btn small" href="/diary?name=${esc(encodeURIComponent(a.name))}">${icon("book")}Read diary</a>`
+        : a.diaryUrl ? `<a href="${esc(a.diaryUrl)}" target="_blank" rel="noopener noreferrer">Opens in Discord only</a>`
+          : chip("", "Not linked")) + `</td></tr>`;
+  }
+  if (staff.length === 0) b += `<tr><td colspan="3" class="muted">No staff accounts yet.</td></tr>`;
+  return page("Diaries", v, "/diaries", b + `</tbody></table></div></section>`);
+}
+
+/** What a diary page shows: one page of messages from Discord, and what admins marked and wrote on the site. */
+export interface DiaryView {
+  messages: Found<DiaryPage>;
+  marks: Mark[];
+  notes: Note[];
+  /** The message id this page starts before, or null for the newest page. */
+  before: string | null;
+  notice: Notice | null;
+  /** A note the site refused, shown again in the form. */
+  draft: string;
+}
+
+export function diaryPage(v: Viewer, owner: Account, d: DiaryView): string {
+  const own = owner.name.toLowerCase() === v.account.name.toLowerCase();
+  const admin = marksDiaries(v.account);
+  const here = `/diary?name=${esc(encodeURIComponent(owner.name))}`;
+  const hidden = (extra = "") => `${csrfField(v)}<input type="hidden" name="name" value="${esc(owner.name)}">`
+    + (d.before ? `<input type="hidden" name="before" value="${esc(d.before)}">` : "") + extra;
+  const tool = (path: string, fieldName: string, value: string, text: string) =>
+    `<form class="inline" method="post" action="/diary/${path}">${hidden(`<input type="hidden" name="${fieldName}" value="${esc(value)}">`)}`
+    + `<button class="btn small ghost" type="submit">${text}</button></form>`;
+  const jump = (id: string) => {
+    const link = jumpLink(owner.diaryUrl, id);
+    return link ? `<a class="small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open in Discord</a>` : "";
+  };
+  const shown = d.messages.state === "ok" ? d.messages.value.messages : [];
+  const live = new Map(shown.map((m) => [m.id, m]));
+  const marked = new Set(d.marks.map((m) => m.messageId));
+
+  let b = `<div class="page-head"><div><div class="eyebrow">Diary</div><h1>${own ? "My diary" : `${esc(owner.name)}'s diary`}</h1>`
+    + `<p>A read-only copy of the diary channel in Discord. To write in it, open it in Discord.</p></div>`
+    + (owner.diaryUrl ? `<a class="btn" href="${esc(owner.diaryUrl)}" target="_blank" rel="noopener noreferrer">${icon("external")}Open in Discord</a>` : "")
+    + `</div>${notice(d.notice)}`;
+
+  const items: { at: number; html: string }[] = [];
+  for (const n of d.notes) {
+    items.push({ at: n.createdAt, html: `<li class="msg important"><div class="msg-head"><strong>${esc(n.author)}</strong>`
+      + `${chip("sand", "Note on the website")}<span class="muted small">${esc(date(n.createdAt))}</span>`
+      + `<span class="msg-tools">${admin ? tool("note-delete", "note", String(n.id), "Delete") : ""}</span></div>`
+      + `<div class="msg-body">${esc(n.text)}</div></li>` });
+  }
+  for (const m of d.marks) {
+    const now = live.get(m.messageId);
+    items.push({ at: m.markedAt, html: `<li class="msg important"><div class="msg-head"><strong>${esc(now?.author ?? m.author)}</strong>`
+      + `${chip("teal", "From the diary")}<span class="muted small">${esc(date(m.postedAt))}</span>`
+      + `<span class="msg-tools">${jump(m.messageId)}${admin ? tool("unmark", "message", m.messageId, "Unmark") : ""}</span></div>`
+      + `<div class="msg-body">${esc(now ? summary(now) || "(no text)" : m.text)}</div>`
+      + `<div class="muted small">Marked by ${esc(m.markedBy)}</div></li>` });
+  }
+  items.sort((x, y) => y.at - x.at);
+  b += `<section class="card"><div class="card-head"><h2>${icon("note")}Important</h2></div>`
+    + (items.length > 0 ? `<ul class="msgs">${items.map((i) => i.html).join("")}</ul>` : `<p class="muted m0">Nothing is marked as important yet.</p>`);
+  if (admin) {
+    b += `<form class="mt16" method="post" action="/diary/note">${hidden()}<div class="field"><label for="note">Add an important note</label>`
+      + `<textarea class="input" id="note" name="text" maxlength="${MAX_NOTE}" rows="3" required>${esc(d.draft)}</textarea>`
+      + `<span class="muted small">${esc(owner.name)} and the admins see it on this page. It is not sent to Discord.</span></div>`
+      + `<button class="btn primary" type="submit">${icon("check")}Save note</button></form>`;
+  }
+  b += `</section><section class="card mt18"><div class="card-head"><h2>${icon("chat")}Messages</h2>`
+    + `<span class="muted small">Newest first</span></div>`;
+
+  const messageHtml = (m: Message): string => {
+    const important = marked.has(m.id);
+    let h = `<li class="msg${important ? " important" : ""}"><div class="msg-head"><strong>${esc(m.author)}</strong>`
+      + (m.bot ? chip("", "Bot") : "") + (important ? chip("sand", "Important") : "")
+      + `<span class="muted small">${esc(date(m.at))}${m.edited ? ", edited" : ""}</span><span class="msg-tools">${jump(m.id)}`
+      + (admin ? tool(important ? "unmark" : "mark", "message", m.id, important ? "Unmark" : "Mark important") : "") + `</span></div>`;
+    if (m.text) h += `<div class="msg-body">${esc(m.text)}</div>`;
+    for (const e of m.embeds) {
+      h += `<div class="embed">` + (e.title ? `<strong>${esc(e.title)}</strong>` : "") + (e.text ? `<div class="msg-body">${esc(e.text)}</div>` : "")
+        + e.fields.map((f) => `<div><div class="muted small">${esc(f.name)}</div><div class="msg-body">${esc(f.value)}</div></div>`).join("")
+        + (e.footer ? `<div class="muted small">${esc(e.footer)}</div>` : "") + `</div>`;
+    }
+    for (const p of m.pictures) {
+      h += `<a class="msg-pic" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(p.url)}" `
+        + `width="${p.width}" height="${p.height}" loading="lazy" alt="${esc(p.name)}"></a>`;
+    }
+    if (m.files.length > 0) h += `<div class="muted small mt7">${m.files.length === 1 ? "A file" : "Files"} you can open in Discord: ${esc(m.files.join(", "))}</div>`;
+    if (!m.text && m.embeds.length === 0 && m.pictures.length === 0 && m.files.length === 0) h += `<div class="muted small">(no text)</div>`;
+    return h + `</li>`;
+  };
+
+  if (d.messages.state !== "ok") {
+    b += `<div class="notice ${d.messages.state === "missing" ? "rose" : "sand"}">${icon("warn")}<div>`
+      + `The site could not read this diary from Discord. ${esc(d.messages.why)}</div></div>`;
+  } else {
+    if (looksHidden(shown)) {
+      b += `<div class="notice sand">${icon("warn")}<div>The messages arrive empty. Turn on Message Content Intent for the bot in the `
+        + `Discord Developer Portal, on the Bot page.</div></div>`;
+    }
+    b += shown.length > 0 ? `<ul class="msgs">${shown.map(messageHtml).join("")}</ul>`
+      : `<p class="muted m0">${d.before ? "There are no older messages." : "No messages yet. If the channel does have messages, the bot "
+        + "is missing Read Message History in it."}</p>`;
+    const got = d.messages.value;
+    const links = (d.before ? `<a class="btn small" href="${here}">Newest</a>` : "")
+      + (got.more && got.oldest ? `<a class="btn small" href="${here}&amp;before=${esc(got.oldest)}">Older</a>` : "");
+    if (links) b += `<div class="pager">${links}</div>`;
+  }
+  return page("Diary", v, own ? "/diary" : managesAccounts(v.account) ? "/diaries" : "", b + `</section>`);
 }
 
 // ------------------------------------------------------------------ settings

@@ -320,3 +320,17 @@ code.secret { font-size: 15px; padding: 3px 8px; user-select: all; letter-spacin
 .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .center-row { justify-content: center; }
 select.input { appearance: none; cursor: pointer; }
+
+/* Diaries: messages read from Discord, and what admins marked as important. */
+textarea.input { min-height: 84px; resize: vertical; font: inherit; line-height: 1.45; }
+.msgs { list-style: none; margin: 0; padding: 0; }
+.msg { padding: 13px 0; border-top: 1px solid var(--line); }
+.msg:first-child { border-top: 0; padding-top: 2px; }
+.msg.important { border-left: 3px solid var(--sand); padding-left: 12px; }
+.msg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 4px; }
+.msg-tools { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.msg-body { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+.msg-pic { display: block; margin-top: 8px; width: fit-content; max-width: 100%; }
+.msg-pic img { display: block; max-width: min(100%, 460px); height: auto; border-radius: var(--radius-s); border: 1px solid var(--line); }
+.embed { margin-top: 8px; padding: 10px 12px; border-left: 3px solid var(--teal-2); border-radius: 6px; background: rgba(236, 232, 223, .05); display: grid; gap: 6px; }
+.pager { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
